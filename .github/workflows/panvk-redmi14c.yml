@@ -36,7 +36,7 @@ jobs:
       PANVK_TARGET_PLATFORM: Xiaomi Redmi 14C / MediaTek MT6769
       PANVK_KBASE_RELEASE: MT6769-kernel-6.6.118-uapi-unknown
       PANVK_PACKAGE_AUTHOR: DeadFallen
-      PANVK_WCP_VERSION_CODE: 1
+      PANVK_WCP_VERSION_CODE: 2
     steps:
       - name: Checkout
         uses: actions/checkout@v4
