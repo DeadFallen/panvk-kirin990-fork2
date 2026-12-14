@@ -56,6 +56,17 @@ with zipfile.ZipFile(archive) as zf:
     library_path = prefix + library
     if library_path not in names:
         raise SystemExit("AdrenoTools library declared in meta.json is missing")
+    # Reject placeholder files, host binaries, 32-bit builds and non-shared objects.
+    # Winlator on Redmi 14C needs an Android AArch64 Vulkan ICD.
+    import struct
+    elf = zf.read(library_path)
+    if len(elf) < 64 or elf[:4] != b"\\x7fELF":
+        raise SystemExit("AdrenoTools library is not a valid ELF object")
+    if elf[4] != 2 or elf[5] != 1:
+        raise SystemExit("PanVK library must be 64-bit little-endian ELF")
+    e_type, e_machine = struct.unpack_from("<HH", elf, 16)
+    if e_type != 3 or e_machine != 183:
+        raise SystemExit("PanVK library must be an AArch64 shared object (ET_DYN)")
 PY
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT HUP INT TERM
