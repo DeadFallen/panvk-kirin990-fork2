@@ -61,23 +61,27 @@ The Winlator-side integration is now implemented on the Redmi 14C fork:
 4. the driver is exposed by the existing Graphics Driver and Renderer Driver selectors;
 5. failed installs roll back, and removal resets both graphics and renderer selections.
 
-The outer WCP is created by `scripts/package-winlator-wcp.sh`. This integration is
-source-committed but has not yet been compiled or exercised on the phone.
+The outer WCP is created by `scripts/package-winlator-wcp.sh`. The initial ARM64 package
+was built, imported on the Redmi 14C, and appeared in the Graphics Driver selector. A game
+started through PanVK Vulkan, confirming basic ICD loading and enough Kbase access for
+initial rendering. This is not a stability or conformance result: the user observed green
+rendering artifacts and severe memory pressure / system UI slowdown.
 
 ## Validation gates
 
-1. Build and ELF inspection: AArch64, Android shared object, expected Vulkan entry points.
-2. Install as a separate user-space driver package; retain System/vendor fallback.
-3. Confirm Vulkan loader selects PanVK and reports Mali-G52 MC2 without crashing.
-4. Run basic Vulkan info, swapchain/present, memory map/flush, and shader-module tests.
-5. Run Vulkan CTS smoke/regression subsets one process at a time.
-6. Test Winlator Renderer Driver = System first, then PanVK; test DXVK only after Vulkan
-   baseline passes. Test 32-bit and 64-bit separately; MediaTek may require
-   `WRAPPER_RESOURCE_TYPE=opaque`.
-7. Only then evaluate DXVK/VKD3D game compatibility.
+1. Initial build and ELF inspection passed: AArch64 Android shared object and AdrenoTools ZIP/WCP.
+2. Separate user-space WCP installation passed; System/vendor fallback remains available.
+3. PanVK ICD loads and starts a game, but the Mali-G52 runtime capability report is still missing.
+4. Run the bundled DXVK capability probe, then swapchain/present, memory map/flush, and shader tests.
+5. Run Vulkan CTS smoke/regression subsets on the Redmi 14C, one process at a time.
+6. Test Renderer Driver = System first, then PanVK; test 32-bit and 64-bit separately.
+   MediaTek may require `WRAPPER_RESOURCE_TYPE=opaque`.
+7. Evaluate DXVK 2.4.1, then 2.7.1, then 3.2 only after the Vulkan baseline passes.
 
 ## Current status
 
-Build configuration and WCP packaging are parameterised for this target. No Redmi 14C
-binary has been built or tested yet. Kernel ABI and runtime access to the stock Kbase
-device interface remain open compatibility gates.
+The initial Redmi 14C binary has been built and installed, and basic PanVK Vulkan game startup
+was observed. It is not yet validated for correctness or stability: green artifacts and high
+memory pressure remain open. No Redmi-specific CTS run or complete DXVK profile check has
+been completed. The kernel Kbase UAPI version is still unknown; successful initial game startup
+only confirms partial runtime compatibility, not full ABI coverage.
