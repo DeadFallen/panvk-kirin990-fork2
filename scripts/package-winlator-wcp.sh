@@ -60,7 +60,7 @@ with zipfile.ZipFile(archive) as zf:
     # Winlator on Redmi 14C needs an Android AArch64 Vulkan ICD.
     import struct
     elf = zf.read(library_path)
-    if len(elf) < 64 or elf[:4] != b"\\x7fELF":
+    if len(elf) < 64 or elf[:4] != b"\x7fELF":
         raise SystemExit("AdrenoTools library is not a valid ELF object")
     if elf[4] != 2 or elf[5] != 1:
         raise SystemExit("PanVK library must be 64-bit little-endian ELF")
