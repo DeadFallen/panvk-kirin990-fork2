@@ -109,6 +109,7 @@ int main(int argc, char **argv) {
   PRINT_FEATURE(&f12, descriptorBindingUpdateUnusedWhilePending);
   PRINT_FEATURE(&f12, descriptorBindingPartiallyBound);
   PRINT_FEATURE(&f12, runtimeDescriptorArray);
+  PRINT_FEATURE(&f12, scalarBlockLayout);
   PRINT_FEATURE(&f13, robustImageAccess);
   PRINT_FEATURE(&f13, shaderTerminateInvocation);
   PRINT_FEATURE(&f13, shaderZeroInitializeWorkgroupMemory);
@@ -121,13 +122,6 @@ int main(int argc, char **argv) {
   PRINT_FEATURE(&f13, shaderDemoteToHelperInvocation);
   PRINT_FEATURE(&f13, inlineUniformBlock);
   PRINT_FEATURE(&f13, dynamicRendering);
-  PRINT_FEATURE(&f2.features, tessellationShader);
-  PRINT_FEATURE(&f2.features, shaderInt64);
-  if (EXT("VK_EXT_robustness2")) {
-    PRINT_FEATURE(&rb, robustBufferAccess2);
-    PRINT_FEATURE(&rb, nullDescriptor);
-    printf("robustImageAccess2 (diagnostic, not DXVK 3.x common-required): %s\\n", rb.robustImageAccess2 ? "YES" : "NO");
-  } else printf("VK_EXT_robustness2 feature structs: NOT QUERYABLE (extension absent)\n");
   if (EXT("VK_EXT_robustness2")) {
     PRINT_FEATURE(&rb, robustBufferAccess2);
     PRINT_FEATURE(&rb, nullDescriptor);
