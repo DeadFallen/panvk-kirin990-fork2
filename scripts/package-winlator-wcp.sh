@@ -12,15 +12,51 @@ case "$VER" in
   ""|*[!A-Za-z0-9._-]*) echo "Invalid version string: $VER" >&2; exit 2 ;;
 esac
 case "$CODE" in
-  ""|*[!0-9]*) echo "PANVK_WCP_VERSION_CODE must be a positive integer" >&2; exit 2 ;;
+  ""|0|0*|*[!0-9]*) echo "PANVK_WCP_VERSION_CODE must be a canonical positive integer" >&2; exit 2 ;;
 esac
 [ "$CODE" -gt 0 ] || { echo "PANVK_WCP_VERSION_CODE must be positive" >&2; exit 2; }
+case "$TARGET" in
+  ""|*[!A-Za-z0-9._-]*) echo "Invalid target identifier: $TARGET" >&2; exit 2 ;;
+esac
 [ -f "$ZIP" ] || { echo "AdrenoTools ZIP not found: $ZIP" >&2; exit 1; }
 command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
 command -v xz >/dev/null 2>&1 || { echo "xz is required for WCP compression" >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "python3 is required to validate the AdrenoTools ZIP" >&2; exit 1; }
 
 DRIVER_ID="$TARGET-$VER"
 ZIP_NAME="$(basename "$ZIP")"
+case "$ZIP_NAME" in
+  ""|*[!A-Za-z0-9._-]*) echo "Invalid ZIP filename: $ZIP_NAME" >&2; exit 2 ;;
+esac
+python3 - "$ZIP" "$DRIVER_ID" <<'PY'
+import json
+import sys
+import zipfile
+
+archive, expected_id = sys.argv[1:3]
+with zipfile.ZipFile(archive) as zf:
+    names = set(zf.namelist())
+    candidates = [name for name in names if name == "meta.json" or name.endswith("/meta.json")]
+    if "meta.json" in candidates:
+        meta_path = "meta.json"
+    elif len(candidates) == 1:
+        meta_path = candidates[0]
+    else:
+        raise SystemExit("AdrenoTools ZIP must contain one root or single-folder meta.json")
+    prefix = meta_path[:-len("meta.json")]
+    meta = json.loads(zf.read(meta_path).decode("utf-8"))
+    if meta.get("name") != expected_id:
+        raise SystemExit("AdrenoTools meta.json name does not match the WCP driverId")
+    library = meta.get("libraryName", "")
+    if not library or library.startswith("/") or "\\\\" in library:
+        raise SystemExit("Invalid AdrenoTools libraryName")
+    parts = library.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise SystemExit("Unsafe AdrenoTools libraryName")
+    library_path = prefix + library
+    if library_path not in names:
+        raise SystemExit("AdrenoTools library declared in meta.json is missing")
+PY
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT HUP INT TERM
 mkdir -p "$STAGE/driver"

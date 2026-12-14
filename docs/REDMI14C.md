@@ -40,11 +40,10 @@ content version code (default: 1).
 
 ## Winlator .wcp integration
 
-The Ludashi Winlator fork's Content Manager accepts XZ- or Zstandard-compressed tar
-archives containing `profile.json` and payload files. Its current content types copy
-files into the Wine imagefs; it does not install arbitrary AdrenoTools drivers into
-`files/contents/adrenotools`. Consequently, merely renaming the driver ZIP to
-`.wcp` would be incorrect.
+The original Ludashi Winlator Content Manager accepted XZ- or Zstandard-compressed
+tar archives containing `profile.json` and payload files, but only copied ordinary
+components into the Wine imagefs. A driver ZIP renamed to `.wcp` would therefore
+not have been installed as an AdrenoTools driver.
 
 The Winlator-side integration is now implemented on the Redmi 14C fork:
 1. a dedicated PanVK content type and WCP profile fields are recognised;
