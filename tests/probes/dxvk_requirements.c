@@ -55,6 +55,16 @@ int main(int argc, char **argv) {
     p->deviceName, VK_VERSION_MAJOR(p->apiVersion), VK_VERSION_MINOR(p->apiVersion),
     VK_VERSION_PATCH(p->apiVersion), driver.driverName, driver.driverInfo);
   printf("maxPushConstantsSize: %u (DXVK 3.x needs >= 256)\n", p->limits.maxPushConstantsSize);
+  printf("maxMultiviewViewCount: %u (needs >= 6)\\n", p11.maxMultiviewViewCount);
+  printf("maxMultiviewInstanceIndex: %u (needs >= 134217727)\\n", p11.maxMultiviewInstanceIndex);
+  printf("maxTimelineSemaphoreValueDifference: %llu (needs >= 2147483647)\\n", (unsigned long long)p12.maxTimelineSemaphoreValueDifference);
+  printf("maxBufferSize: %llu (needs >= 1073741824)\\n", (unsigned long long)p13.maxBufferSize);
+  printf("maxInlineUniformBlockSize: %u (needs >= 256)\\n", p13.maxInlineUniformBlockSize);
+  printf("maxPerStageDescriptorInlineUniformBlocks: %u (needs >= 4)\\n", p13.maxPerStageDescriptorInlineUniformBlocks);
+  printf("maxPerStageDescriptorUpdateAfterBindInlineUniformBlocks: %u (needs >= 4)\\n", p13.maxPerStageDescriptorUpdateAfterBindInlineUniformBlocks);
+  printf("maxDescriptorSetInlineUniformBlocks: %u (needs >= 4)\\n", p13.maxDescriptorSetInlineUniformBlocks);
+  printf("maxDescriptorSetUpdateAfterBindInlineUniformBlocks: %u (needs >= 4)\\n", p13.maxDescriptorSetUpdateAfterBindInlineUniformBlocks);
+  printf("maxInlineUniformTotalSize: %u (needs >= 4)\\n", p13.maxInlineUniformTotalSize);
 
   uint32_t ne = 0;
   vkEnumerateDeviceExtensionProperties(pd, NULL, &ne, NULL);
