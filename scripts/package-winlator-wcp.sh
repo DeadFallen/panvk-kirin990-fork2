@@ -1,0 +1,44 @@
+#!/bin/sh
+# package-winlator-wcp.sh <adrenotools.zip> <version> [outdir]
+# Wrap a validated AdrenoTools ZIP in the Winlator Content Manager WCP format.
+set -eu
+ZIP="$1"
+VER="$2"
+OUT="${3:-$(dirname "$ZIP")}"
+TARGET="${PANVK_TARGET_NAME:-PanVK-G52-MT6769-Redmi14C}"
+CODE="${PANVK_WCP_VERSION_CODE:-1}"
+
+case "$VER" in
+  ""|*[!A-Za-z0-9._-]*) echo "Invalid version string: $VER" >&2; exit 2 ;;
+esac
+case "$CODE" in
+  ""|*[!0-9]*) echo "PANVK_WCP_VERSION_CODE must be a positive integer" >&2; exit 2 ;;
+esac
+[ "$CODE" -gt 0 ] || { echo "PANVK_WCP_VERSION_CODE must be positive" >&2; exit 2; }
+[ -f "$ZIP" ] || { echo "AdrenoTools ZIP not found: $ZIP" >&2; exit 1; }
+command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
+command -v xz >/dev/null 2>&1 || { echo "xz is required for WCP compression" >&2; exit 1; }
+
+DRIVER_ID="$TARGET-$VER"
+ZIP_NAME="$(basename "$ZIP")"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT HUP INT TERM
+mkdir -p "$STAGE/driver"
+cp "$ZIP" "$STAGE/driver/$ZIP_NAME"
+cat > "$STAGE/profile.json" <<JSON
+{
+  "type": "PanVK",
+  "versionName": "$VER",
+  "versionCode": $CODE,
+  "description": "PanVK for Redmi 14C Mali-G52 MC2 (MediaTek MT6769). Experimental user-space Vulkan driver.",
+  "driverId": "$DRIVER_ID",
+  "driverArchive": "driver/$ZIP_NAME",
+  "files": []
+}
+JSON
+mkdir -p "$OUT"
+WCP="$OUT/$TARGET-$VER.wcp"
+rm -f "$WCP"
+tar -cJf "$WCP" -C "$STAGE" profile.json driver
+echo "Created Winlator WCP: $WCP"
+sha256sum "$WCP"

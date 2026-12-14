@@ -32,8 +32,11 @@ export ANDROID_NDK_ROOT=/path/to/android-ndk-r30
 scripts/build-redmi14c.sh work 0.1.0-redmi14c
 ```
 
-The build produces an ARM64 AdrenoTools-compatible ZIP in `work/dist`. This is an
-intermediate packaging format, **not yet the Winlator .wcp content package**.
+The build produces both an ARM64 AdrenoTools-compatible ZIP and a Winlator `.wcp`
+package in `work/dist`. The WCP contains `profile.json` plus the ZIP payload and is
+installed by the dedicated PanVK Content Manager integration. Set
+`PANVK_WCP_VERSION_CODE` when you need to publish a new monotonically increasing
+content version code (default: 1).
 
 ## Winlator .wcp integration
 
@@ -43,15 +46,15 @@ files into the Wine imagefs; it does not install arbitrary AdrenoTools drivers i
 `files/contents/adrenotools`. Consequently, merely renaming the driver ZIP to
 `.wcp` would be incorrect.
 
-A proper PanVK WCP requires a small Winlator-side installer integration that:
-1. recognises a dedicated PanVK content type;
-2. validates the archive and metadata;
-3. installs the driver payload into the private AdrenoTools directory;
-4. exposes the installed PanVK ID in Graphics Driver and Renderer Driver selectors;
-5. removes or rolls back partial installs safely.
+The Winlator-side integration is now implemented on the Redmi 14C fork:
+1. a dedicated PanVK content type and WCP profile fields are recognised;
+2. the payload path is constrained to the extracted WCP directory;
+3. the inner ZIP is installed only through the existing bounded, path-safe AdrenoTools importer;
+4. the driver is exposed by the existing Graphics Driver and Renderer Driver selectors;
+5. failed installs roll back, and removal resets both graphics and renderer selections.
 
-Until that integration is implemented and tested, use the ZIP importer already present
-in Contents -> Install Content / local driver import as the packaging validation path.
+The outer WCP is created by `scripts/package-winlator-wcp.sh`. This integration is
+source-committed but has not yet been compiled or exercised on the phone.
 
 ## Validation gates
 
@@ -67,5 +70,6 @@ in Contents -> Install Content / local driver import as the packaging validation
 
 ## Current status
 
-Build configuration is parameterised for this target. No Redmi 14C binary has been built
-or tested yet. Kernel ABI, gralloc path, and WCP installer integration remain open work.
+Build configuration and WCP packaging are parameterised for this target. No Redmi 14C
+binary has been built or tested yet. Kernel ABI and runtime access to the stock Kbase
+device interface remain open compatibility gates.
