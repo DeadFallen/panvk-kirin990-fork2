@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
   vkEnumerateDeviceExtensionProperties(pd, NULL, &ne, exts);
   const char *required[] = {
     "VK_EXT_depth_clip_enable", "VK_KHR_maintenance5", "VK_KHR_maintenance6",
-    "VK_KHR_load_store_op_none", "VK_EXT_robustness2", "VK_EXT_transform_feedback"
+    "VK_KHR_load_store_op_none", "VK_EXT_robustness2"
   };
   printf("\nDXVK 3.x REQUIRED EXTENSIONS\n");
   for (unsigned i = 0; i < sizeof(required)/sizeof(required[0]); i++)
@@ -96,10 +96,22 @@ int main(int argc, char **argv) {
   PRINT_FEATURE(&f12, descriptorBindingStorageBufferUpdateAfterBind);
   PRINT_FEATURE(&f12, descriptorBindingUniformBufferUpdateAfterBind);
   PRINT_FEATURE(&f12, descriptorBindingUpdateUnusedWhilePending);
+  PRINT_FEATURE(&f13, robustImageAccess);
+  PRINT_FEATURE(&f13, shaderTerminateInvocation);
+  PRINT_FEATURE(&f13, shaderZeroInitializeWorkgroupMemory);
+  PRINT_FEATURE(&f13, synchronization2);
+  PRINT_FEATURE(&f13, shaderIntegerDotProduct);
+  PRINT_FEATURE(&f13, maintenance4);
+  PRINT_FEATURE(&f13, pipelineCreationCacheControl);
+  PRINT_FEATURE(&f13, subgroupSizeControl);
+  PRINT_FEATURE(&f13, computeFullSubgroups);
+  PRINT_FEATURE(&f13, shaderDemoteToHelperInvocation);
+  PRINT_FEATURE(&f13, inlineUniformBlock);
+  PRINT_FEATURE(&f13, dynamicRendering);
   if (EXT("VK_EXT_robustness2")) {
     PRINT_FEATURE(&rb, robustBufferAccess2);
-    PRINT_FEATURE(&rb, robustImageAccess2);
     PRINT_FEATURE(&rb, nullDescriptor);
+    printf("robustImageAccess2 (diagnostic, not DXVK 3.x common-required): %s\\n", rb.robustImageAccess2 ? "YES" : "NO");
   } else printf("VK_EXT_robustness2 feature structs: NOT QUERYABLE (extension absent)\n");
   if (EXT("VK_EXT_transform_feedback")) {
     PRINT_FEATURE(&xfb, transformFeedback);
