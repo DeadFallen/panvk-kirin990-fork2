@@ -72,10 +72,14 @@ int main(int argc, char **argv) {
   VkPhysicalDeviceRobustness2FeaturesEXT rb = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT };
   VkPhysicalDeviceTransformFeedbackFeaturesEXT xfb = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT };
   VkPhysicalDeviceDepthClipEnableFeaturesEXT depth = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT };
+  VkPhysicalDeviceMaintenance5FeaturesKHR m5 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR };
+  VkPhysicalDeviceMaintenance6FeaturesKHR m6 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR };
   void **tail = &f13.pNext;
   if (EXT("VK_EXT_robustness2")) { *tail = &rb; tail = &rb.pNext; }
   if (EXT("VK_EXT_transform_feedback")) { *tail = &xfb; tail = &xfb.pNext; }
   if (EXT("VK_EXT_depth_clip_enable")) { *tail = &depth; tail = &depth.pNext; }
+  if (EXT("VK_KHR_maintenance5")) { *tail = &m5; tail = &m5.pNext; }
+  if (EXT("VK_KHR_maintenance6")) { *tail = &m6; tail = &m6.pNext; }
   vkGetPhysicalDeviceFeatures2(pd, &f2);
 
   printf("\nDXVK SHADER / DESCRIPTOR FEATURES\n");
