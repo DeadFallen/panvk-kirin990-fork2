@@ -11,20 +11,20 @@ that comment and exposing the experimental path to applications by default.
 Keep the existing PANVK_DEBUG=ria2 and PANVK_V7_RIA2=1 opt-ins for
 diagnostics, but default the feature to disabled on v6/v7. Valhall
 behavior remains unchanged.
-
 ---
  src/panfrost/vulkan/panvk_physical_device.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
-index 00000000000..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_physical_device.c
 +++ b/src/panfrost/vulkan/panvk_physical_device.c
-@@ -699,7 +699,7 @@ panvk_per_arch(get_physical_device_features)(
+@@ -699,6 +699,6 @@ panvk_per_arch(get_physical_device_features)(
         */
        .robustBufferAccess2 = true,
        .robustImageAccess2 = PAN_ARCH >= 9 || PANVK_DEBUG(RIA2) ||
 -                            debug_get_bool_option("PANVK_V7_RIA2", true),
 +                            debug_get_bool_option("PANVK_V7_RIA2", false),
        .nullDescriptor = true,
- 
+
+--
+2.43.0
