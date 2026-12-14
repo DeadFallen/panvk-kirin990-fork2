@@ -48,7 +48,7 @@ with zipfile.ZipFile(archive) as zf:
     if meta.get("name") != expected_id:
         raise SystemExit("AdrenoTools meta.json name does not match the WCP driverId")
     library = meta.get("libraryName", "")
-    if not library or library.startswith("/") or "\\\\" in library:
+    if not library or library.startswith("/") or "\\" in library:
         raise SystemExit("Invalid AdrenoTools libraryName")
     parts = library.split("/")
     if any(part in ("", ".", "..") for part in parts):
