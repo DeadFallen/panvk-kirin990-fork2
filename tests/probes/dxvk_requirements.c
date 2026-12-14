@@ -61,9 +61,11 @@ int main(int argc, char **argv) {
     "VK_EXT_depth_clip_enable", "VK_KHR_maintenance5", "VK_KHR_maintenance6",
     "VK_KHR_load_store_op_none", "VK_EXT_robustness2"
   };
-  printf("\nDXVK 3.x REQUIRED EXTENSIONS\n");
+  printf("\nDXVK 3.x COMMON REQUIRED EXTENSIONS\n");
   for (unsigned i = 0; i < sizeof(required)/sizeof(required[0]); i++)
     printf("%-44s %s\n", required[i], EXT(required[i]) ? "PRESENT" : "MISSING");
+  printf("%-44s %s (D3D11 baseline)\n", "VK_EXT_transform_feedback",
+    EXT("VK_EXT_transform_feedback") ? "PRESENT" : "MISSING");
 
   VkPhysicalDeviceVulkan13Features f13 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
   VkPhysicalDeviceVulkan12Features f12 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &f13 };
@@ -82,20 +84,31 @@ int main(int argc, char **argv) {
   if (EXT("VK_KHR_maintenance6")) { *tail = &m6; tail = &m6.pNext; }
   vkGetPhysicalDeviceFeatures2(pd, &f2);
 
-  printf("\nDXVK SHADER / DESCRIPTOR FEATURES\n");
-  PRINT_FEATURE(&f2.features, shaderInt64);
-  PRINT_FEATURE(&f11, shaderInt16);
+  printf("\nDXVK COMMON REQUIRED FEATURES\n");
+  PRINT_FEATURE(&f2.features, fragmentStoresAndAtomics);
+  PRINT_FEATURE(&f2.features, samplerAnisotropy);
+  PRINT_FEATURE(&f2.features, shaderInt16);
+  PRINT_FEATURE(&f2.features, shaderSampledImageArrayDynamicIndexing);
+  PRINT_FEATURE(&f11, multiview);
+  PRINT_FEATURE(&f11, storageBuffer16BitAccess);
+  PRINT_FEATURE(&f11, shaderDrawParameters);
+  PRINT_FEATURE(&f12, uniformBufferStandardLayout);
+  PRINT_FEATURE(&f12, subgroupBroadcastDynamicId);
+  PRINT_FEATURE(&f12, imagelessFramebuffer);
+  PRINT_FEATURE(&f12, separateDepthStencilLayouts);
+  PRINT_FEATURE(&f12, hostQueryReset);
+  PRINT_FEATURE(&f12, timelineSemaphore);
+  PRINT_FEATURE(&f12, shaderSubgroupExtendedTypes);
+  PRINT_FEATURE(&f12, vulkanMemoryModel);
+  PRINT_FEATURE(&f12, vulkanMemoryModelDeviceScope);
+  PRINT_FEATURE(&f12, bufferDeviceAddress);
+  PRINT_FEATURE(&f12, storageBuffer8BitAccess);
   PRINT_FEATURE(&f12, shaderInt8);
-  PRINT_FEATURE(&f12, scalarBlockLayout);
   PRINT_FEATURE(&f12, descriptorIndexing);
-  PRINT_FEATURE(&f12, runtimeDescriptorArray);
-  PRINT_FEATURE(&f12, descriptorBindingPartiallyBound);
-  PRINT_FEATURE(&f12, descriptorBindingVariableDescriptorCount);
   PRINT_FEATURE(&f12, descriptorBindingSampledImageUpdateAfterBind);
-  PRINT_FEATURE(&f12, descriptorBindingStorageImageUpdateAfterBind);
-  PRINT_FEATURE(&f12, descriptorBindingStorageBufferUpdateAfterBind);
-  PRINT_FEATURE(&f12, descriptorBindingUniformBufferUpdateAfterBind);
   PRINT_FEATURE(&f12, descriptorBindingUpdateUnusedWhilePending);
+  PRINT_FEATURE(&f12, descriptorBindingPartiallyBound);
+  PRINT_FEATURE(&f12, runtimeDescriptorArray);
   PRINT_FEATURE(&f13, robustImageAccess);
   PRINT_FEATURE(&f13, shaderTerminateInvocation);
   PRINT_FEATURE(&f13, shaderZeroInitializeWorkgroupMemory);
@@ -108,19 +121,30 @@ int main(int argc, char **argv) {
   PRINT_FEATURE(&f13, shaderDemoteToHelperInvocation);
   PRINT_FEATURE(&f13, inlineUniformBlock);
   PRINT_FEATURE(&f13, dynamicRendering);
+  PRINT_FEATURE(&f2.features, tessellationShader);
+  PRINT_FEATURE(&f2.features, shaderInt64);
   if (EXT("VK_EXT_robustness2")) {
     PRINT_FEATURE(&rb, robustBufferAccess2);
     PRINT_FEATURE(&rb, nullDescriptor);
     printf("robustImageAccess2 (diagnostic, not DXVK 3.x common-required): %s\\n", rb.robustImageAccess2 ? "YES" : "NO");
   } else printf("VK_EXT_robustness2 feature structs: NOT QUERYABLE (extension absent)\n");
+  if (EXT("VK_EXT_robustness2")) {
+    PRINT_FEATURE(&rb, robustBufferAccess2);
+    PRINT_FEATURE(&rb, nullDescriptor);
+    printf("robustImageAccess2 (diagnostic, not DXVK 3.x common-required): %s\n",
+      rb.robustImageAccess2 ? "YES" : "NO");
+  } else printf("VK_EXT_robustness2 feature structs: NOT QUERYABLE (extension absent)\n");
   if (EXT("VK_EXT_transform_feedback")) {
+    printf("\nDXVK D3D11 BASELINE FEATURES\n");
+    PRINT_FEATURE(&f2.features, geometryShader);
+    PRINT_FEATURE(&f2.features, textureCompressionBC);
     PRINT_FEATURE(&xfb, transformFeedback);
     PRINT_FEATURE(&xfb, geometryStreams);
   } else printf("VK_EXT_transform_feedback feature structs: NOT QUERYABLE (extension absent)\n");
   if (EXT("VK_EXT_depth_clip_enable")) PRINT_FEATURE(&depth, depthClipEnable);
   else printf("depthClipEnable: NOT QUERYABLE (extension absent)\n");
 
-  printf("\nBCN OPTIMAL-TILING FORMAT SUPPORT\n");
+  printf("\nDXVK D3D9 / D3D11 BCN FORMAT SUPPORT\n");
   const VkFormat formats[] = { VK_FORMAT_BC1_RGB_UNORM_BLOCK, VK_FORMAT_BC1_RGBA_UNORM_BLOCK,
     VK_FORMAT_BC2_UNORM_BLOCK, VK_FORMAT_BC3_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK,
     VK_FORMAT_BC5_UNORM_BLOCK, VK_FORMAT_BC6H_UFLOAT_BLOCK, VK_FORMAT_BC7_UNORM_BLOCK };
