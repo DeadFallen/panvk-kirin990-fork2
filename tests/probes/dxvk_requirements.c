@@ -152,6 +152,9 @@ int main(int argc, char **argv) {
   if (EXT("VK_EXT_transform_feedback")) {
     printf("\nDXVK D3D11 BASELINE FEATURES\n");
     PRINT_FEATURE(&f2.features, geometryShader);
+    PRINT_FEATURE(&f2.features, tessellationShader);
+    PRINT_FEATURE(&f2.features, drawIndirectFirstInstance);
+    PRINT_FEATURE(&f2.features, multiDrawIndirect);
     PRINT_FEATURE(&f2.features, textureCompressionBC);
     PRINT_FEATURE(&xfb, transformFeedback);
     PRINT_FEATURE(&xfb, geometryStreams);
