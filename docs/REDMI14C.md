@@ -13,15 +13,24 @@ build over the working system driver and do not replace system/vendor libraries.
 No root or bootloader changes are required or assumed.
 
 Before changing kernel-facing code, record on the Redmi 14C:
-- Android build fingerprint and kernel release (`uname -a`);
-- `/proc/version`;
-- Mali kbase version/uAPI, if exposed by the stock driver;
+- GPU product ID and kbase version/uAPI, if exposed by sysfs;
+- read/write access to `/dev/mali0` from the Winlator app UID (not only Termux);
 - Vulkan device/driver properties and supported extensions from the vendor ICD;
 - gralloc mapper version and buffer formats/modifiers;
-- whether the device uses legacy ION or dma-heap for allocations.
+- available dma-heap names and whether allocations work from the app UID.
 
-The exact kernel release and kbase ABI are currently unknown. Therefore this fork
-must not copy the Kirin 990 or Vivo V21s compatibility assumptions into device code.
+The kernel release and Android build fingerprint have already been recorded; `/proc/version`
+is denied to the unprivileged shell and is not required if the other fields are available.
+
+Confirmed from the device diagnostics: Android 16 / SDK 36, vendor API 35, kernel
+6.6.118-android15, 4 KiB pages, MediaTek dma-heap nodes are present, and no
+`/dev/ion` node was visible from the Termux context. The kernel's Kbase UAPI version,
+GPU product ID and app-UID access to `/dev/mali0` are still unknown. Termux's inability
+to list or open a device node is not proof that the Winlator app UID is denied.
+
+The PanVK build label is deliberately marked `uapi-unknown`: it is informational
+driver metadata, not a Kbase ABI selection. Do not copy the Kirin 990 or Vivo V21s
+compatibility assumptions into device code until the actual Redmi 14C probe data is known.
 
 ## Build
 
