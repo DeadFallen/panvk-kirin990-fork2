@@ -44,7 +44,7 @@ meson setup "$B" "$WORK/mesa" --cross-file "$WORK/build/android.cross.ini" \
   -Dxlib-lease=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled \
   -Dopengl=false -Dglx=disabled -Dgbm=disabled -Dlibunwind=disabled \
   -Dzstd=disabled -Dpanfrost-rust=false -Dcpp_link_args=-static-libstdc++
-ninja -C "$B"
+ninja -j"${PANVK_JOBS:-$(nproc)}" -C "$B"
 mkdir -p "$WORK/dist"
 "$NDK_BIN/llvm-strip" -o "$WORK/dist/libvulkan_panfrost.so" "$B/src/panfrost/vulkan/libvulkan_panfrost.so"
 sh "$ROOT/scripts/pack.sh" "$WORK/dist/libvulkan_panfrost.so" "$VERSION" "$WORK/dist"
