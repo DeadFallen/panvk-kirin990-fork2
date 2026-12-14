@@ -128,6 +128,27 @@ int main(int argc, char **argv) {
     printf("robustImageAccess2 (diagnostic, not DXVK 3.x common-required): %s\n",
       rb.robustImageAccess2 ? "YES" : "NO");
   } else printf("VK_EXT_robustness2 feature structs: NOT QUERYABLE (extension absent)\n");
+  printf("\nDXVK 2.4.1 BASELINE FEATURES\n");
+  PRINT_FEATURE(&f2.features, imageCubeArray);
+  PRINT_FEATURE(&f2.features, depthClamp);
+  PRINT_FEATURE(&f2.features, depthBiasClamp);
+  PRINT_FEATURE(&f2.features, fillModeNonSolid);
+  PRINT_FEATURE(&f2.features, sampleRateShading);
+  PRINT_FEATURE(&f2.features, shaderClipDistance);
+  PRINT_FEATURE(&f2.features, shaderCullDistance);
+  PRINT_FEATURE(&f2.features, occlusionQueryPrecise);
+  PRINT_FEATURE(&f2.features, independentBlend);
+  PRINT_FEATURE(&f2.features, fullDrawIndexUint32);
+  PRINT_FEATURE(&f2.features, shaderImageGatherExtended);
+  PRINT_FEATURE(&f12, samplerMirrorClampToEdge);
+  printf("\nDXVK 2.7.1 DESCRIPTOR INDEXING GATES\n");
+  PRINT_FEATURE(&f12, descriptorIndexing);
+  PRINT_FEATURE(&f12, descriptorBindingSampledImageUpdateAfterBind);
+  PRINT_FEATURE(&f12, descriptorBindingUpdateUnusedWhilePending);
+  PRINT_FEATURE(&f12, descriptorBindingPartiallyBound);
+  PRINT_FEATURE(&f12, runtimeDescriptorArray);
+  if (EXT("VK_KHR_maintenance5")) PRINT_FEATURE(&m5, maintenance5);
+  if (EXT("VK_KHR_maintenance6")) PRINT_FEATURE(&m6, maintenance6);
   if (EXT("VK_EXT_transform_feedback")) {
     printf("\nDXVK D3D11 BASELINE FEATURES\n");
     PRINT_FEATURE(&f2.features, geometryShader);
