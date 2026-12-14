@@ -1,9 +1,5 @@
 #!/bin/sh
-# build-android.sh [workdir] [version] — cross-build libvulkan_panfrost.so (Android
-# aarch64, API 29) from the tree made by prepare-tree.sh, stripped, then pack it.
-# Needs: Android NDK (ANDROID_NDK_ROOT), meson, ninja, python3-mako/yaml, and for the
-# host code generators LLVM + libclc + SPIRV-LLVM-Translator (see zenithblue's
-# scripts/bootstrap-host-tools.sh).
+# Android ARM64 PanVK build. Target identity is configurable; defaults preserve upstream.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$ROOT/work}"
@@ -12,6 +8,7 @@ NDK="${ANDROID_NDK_ROOT:?set ANDROID_NDK_ROOT}"
 NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 ZB="$WORK/zenithblue"
 HT="$WORK/build/host-tools"
+KBASE_RELEASE="${PANVK_KBASE_RELEASE:-G76-k990}"
 [ -x "$HT/bin/mesa_clc" ] || sh "$ZB/scripts/bootstrap-host-tools.sh" --mesa "$WORK/mesa" --out "$HT"
 DEPS="$ZB/work/android-deps"
 [ -f "$DEPS/lib/pkgconfig/libdrm.pc" ] || ANDROID_NDK_ROOT="$NDK" sh "$ZB/scripts/build-android-deps.sh" --api 29
@@ -35,13 +32,12 @@ endian = 'little'
 pkg_config_libdir = ['$DEPS/lib/pkgconfig']
 
 [built-in options]
-c_args = ['-DPANVK_KBASE_RELEASE="G76-k990 $VERSION"']
-cpp_args = ['-DPANVK_KBASE_RELEASE="G76-k990 $VERSION"']
+c_args = ['-DPANVK_KBASE_RELEASE="$KBASE_RELEASE $VERSION"']
+cpp_args = ['-DPANVK_KBASE_RELEASE="$KBASE_RELEASE $VERSION"']
 INI
 export PATH="$HT/bin:$NDK_BIN:$PATH"
 rm -rf "$B"
-# Android WSI only: an X11 WSI makes Winlator's wrapper present through Mesa's
-# X11 swapchain, which fails vkAcquireNextImageKHR in Winlator.
+# Android WSI only: Winlator's Vulkan wrapper owns the presentation path.
 meson setup "$B" "$WORK/mesa" --cross-file "$WORK/build/android.cross.ini" \
   -Dbuildtype=release -Db_ndebug=true -Dplatforms=android -Dandroid-stub=true \
   -Dandroid-strict=false -Dgallium-drivers= -Dvulkan-drivers=panfrost \
