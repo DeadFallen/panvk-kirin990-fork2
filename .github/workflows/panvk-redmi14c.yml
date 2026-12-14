@@ -13,6 +13,7 @@ on:
     paths:
       - 'scripts/**'
       - 'patches/**'
+      - 'tests/**'
       - 'harmony42/**'
       - '.github/workflows/panvk-redmi14c.yml'
       - 'docs/BUILD.md'
@@ -75,7 +76,15 @@ jobs:
           file "$RUNNER_TEMP/panvk-work/dist/libvulkan_panfrost.so"
           sha256sum "$RUNNER_TEMP/panvk-work/dist/"*
 
-      - name: Upload PanVK packages
+      - name: Build on-device DXVK capability probe
+        run: |
+          set -eux
+          sh scripts/build-dxvk-probe.sh "$RUNNER_TEMP/panvk-work/dist"
+          test -s "$RUNNER_TEMP/panvk-work/dist/dxvk_requirements"
+          file "$RUNNER_TEMP/panvk-work/dist/dxvk_requirements"
+          sha256sum "$RUNNER_TEMP/panvk-work/dist/dxvk_requirements"
+
+      - name: Upload PanVK packages and diagnostic probe
         uses: actions/upload-artifact@v4
         with:
           name: PanVK-Redmi14C-${{ github.event.inputs.version || '0.1.0-redmi14c' }}
@@ -83,5 +92,6 @@ jobs:
             ${{ runner.temp }}/panvk-work/dist/*.so
             ${{ runner.temp }}/panvk-work/dist/*.zip
             ${{ runner.temp }}/panvk-work/dist/*.wcp
+            ${{ runner.temp }}/panvk-work/dist/dxvk_requirements
           if-no-files-found: error
           retention-days: 30
