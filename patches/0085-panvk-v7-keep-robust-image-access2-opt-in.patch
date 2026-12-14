@@ -18,7 +18,7 @@ behavior remains unchanged.
 diff --git a/src/panfrost/vulkan/panvk_vX_physical_device.c b/src/panfrost/vulkan/panvk_vX_physical_device.c
 --- a/src/panfrost/vulkan/panvk_vX_physical_device.c
 +++ b/src/panfrost/vulkan/panvk_vX_physical_device.c
-@@ -699,6 +699,6 @@ panvk_per_arch(get_physical_device_features)(
+@@ -705,6 +705,6 @@ panvk_per_arch(get_physical_device_features)(
         */
        .robustBufferAccess2 = true,
        .robustImageAccess2 = PAN_ARCH >= 9 || PANVK_DEBUG(RIA2) ||
