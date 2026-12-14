@@ -1,9 +1,11 @@
 # DXVK capability probe (Redmi 14C)
 
-The PanVK Actions artifact now includes `dxvk_requirements`, a small Android ARM64 executable.
-It queries the selected PanVK ICD directly and prints the Vulkan extension/feature gates used by
-DXVK 3.x, push-constant limits, and BCn optimal-tiling support. It does not modify the system
-driver, Vulkan settings, or files outside its working directory.
+The PanVK Actions artifact includes `dxvk_requirements`, a small Android ARM64 executable.
+It queries the packaged PanVK ICD directly and reports the DXVK 2.4.1 baseline, the descriptor
+indexing gates added by 2.7.1, the common requirements of 3.2, D3D11 feature-level gates,
+push-constant limits, and BCn optimal-tiling support. `robustImageAccess2` is shown only as a
+diagnostic: it is not a hard requirement in the DXVK 3.2 profile. The probe does not modify the
+system driver, Vulkan settings, or files outside its working directory.
 
 ## Run on the phone
 
@@ -20,4 +22,6 @@ driver, Vulkan settings, or files outside its working directory.
 
 The probe intentionally tests the packaged PanVK ICD, not the Android vendor ICD. It reports
 advertised capabilities; it is not a Vulkan conformance test and does not prove that every
-advertised path works correctly in a game. Runtime CTS and game tests remain separate gates.
+advertised path works correctly in a game. In particular, passing the feature checklist does not
+clear the known Bifrost robustness2, descriptor-indexing, geometry/tessellation, or transform-
+feedback CTS gaps. Redmi 14C runtime CTS and game tests remain separate gates.
