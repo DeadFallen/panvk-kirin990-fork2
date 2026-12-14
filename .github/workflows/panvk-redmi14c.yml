@@ -53,7 +53,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           meson --version
-          python3 -c 'from importlib.metadata import version; from packaging.version import Version; assert Version(version("meson")) >= Version("1.7.0")'
+          python3 -c 'from importlib.metadata import version; v=tuple(map(int, version("meson").split(".")[:2])); assert v >= (1, 7), v'
 
       - name: Resolve preinstalled Android NDK r30
         run: |
