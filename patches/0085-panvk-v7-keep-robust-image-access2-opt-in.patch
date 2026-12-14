@@ -12,12 +12,12 @@ Keep the existing PANVK_DEBUG=ria2 and PANVK_V7_RIA2=1 opt-ins for
 diagnostics, but default the feature to disabled on v6/v7. Valhall
 behavior remains unchanged.
 ---
- src/panfrost/vulkan/panvk_physical_device.c | 2 +-
+ src/panfrost/vulkan/panvk_vX_physical_device.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
---- a/src/panfrost/vulkan/panvk_physical_device.c
-+++ b/src/panfrost/vulkan/panvk_physical_device.c
+diff --git a/src/panfrost/vulkan/panvk_vX_physical_device.c b/src/panfrost/vulkan/panvk_vX_physical_device.c
+--- a/src/panfrost/vulkan/panvk_vX_physical_device.c
++++ b/src/panfrost/vulkan/panvk_vX_physical_device.c
 @@ -699,6 +699,6 @@ panvk_per_arch(get_physical_device_features)(
         */
        .robustBufferAccess2 = true,
