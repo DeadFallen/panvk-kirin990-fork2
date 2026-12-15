@@ -6,7 +6,7 @@ ZIP="$1"
 VER="$2"
 OUT="${3:-$(dirname "$ZIP")}"
 TARGET="${PANVK_TARGET_NAME:-PanVK-G52-MT6769-Redmi14C}"
-CODE="${PANVK_WCP_VERSION_CODE:-1}"
+CODE="${PANVK_WCP_VERSION_CODE:-3}"
 
 case "$VER" in
   ""|*[!A-Za-z0-9._-]*) echo "Invalid version string: $VER" >&2; exit 2 ;;
