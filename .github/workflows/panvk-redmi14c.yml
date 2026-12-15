@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: panvk-redmi14c-${{ github.ref }}
+  group: panvk-redmi14c-g52-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
