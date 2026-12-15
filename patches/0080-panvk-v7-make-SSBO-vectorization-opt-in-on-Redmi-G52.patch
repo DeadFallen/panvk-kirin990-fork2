@@ -1,0 +1,35 @@
+From 4e2f0a3b8c2f7b19d8a6e4c2b1f0a9d8c7e6f501 Mon Sep 17 00:00:00 2001
+From: DeadFallen <deadfallen@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 18:45:00 +0300
+Subject: [PATCH 80/80] panvk/v7: make SSBO load vectorization opt-in on target
+
+The 16-byte bounded-load vectorizer was tuned and measured primarily on
+Mali-G76. Its generated vector load can read a 16-byte block when an
+individual bounded component is the only one proven in range. Keep the
+branchless robust-load lowering, but do not enable this additional
+vectorization by default on the Redmi 14C Mali-G52 until device-side
+correctness is established.
+
+PANVK_V7_SSBO_VEC=1 enables the optimization for A/B testing.
+PANVK_V7_NO_SSBO_VEC=1 remains a force-off override.
+
+---
+ src/panfrost/vulkan/panvk_vX_shader.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index 5e1d49b39bb..00000000000 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -724,8 +724,9 @@ panvk_vectorize_bounded_loads(nir_shader *nir)
+ {
+    static int enabled = -1;
+    if (enabled < 0) {
+-      const char *e = getenv("PANVK_V7_NO_SSBO_VEC");
+-      enabled = !(e && e[0] == '1');
++      const char *e = getenv("PANVK_V7_SSBO_VEC");
++      const char *no = getenv("PANVK_V7_NO_SSBO_VEC");
++      enabled = e && e[0] == '1' && !(no && no[0] == '1');
+    }
+    if (!enabled)
+       return false;
