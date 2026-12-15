@@ -38,14 +38,14 @@ On a Linux x86_64 build host with the Android NDK and the upstream host dependen
 
 ```sh
 export ANDROID_NDK_ROOT=/path/to/android-ndk-r30
-scripts/build-redmi14c.sh work 0.1.0-redmi14c
+scripts/build-redmi14c.sh work 0.1.1-redmi14c
 ```
 
 The build produces both an ARM64 AdrenoTools-compatible ZIP and a Winlator `.wcp`
 package in `work/dist`. The WCP contains `profile.json` plus the ZIP payload and is
 installed by the dedicated PanVK Content Manager integration. Set
 `PANVK_WCP_VERSION_CODE` when you need to publish a new monotonically increasing
-content version code (default: 1).
+content version code (default: 3). The AdrenoTools `driverId` also changes with `versionName`; incrementing only the outer WCP `versionCode` does not replace an already installed inner driver.
 
 ## Winlator .wcp integration
 
