@@ -1,0 +1,54 @@
+From 86a1d1d1c7f5e1b5b4b1f5a1a0b0c0d0e0f08601 Mon Sep 17 00:00:00 2001
+From: ChatGPT <build@localhost>
+Date: Tue, 15 Dec 2026 00:00:00 +0000
+Subject: [PATCH 86/86] panvk: keep unvalidated Bifrost IDVS paths opt-in
+
+The Redmi 14C target is Mali-G52 (Bifrost v7). The current IDVS default
+was widened from the G76 to every v7 product except G71 after tests on
+G72 and G76. That evidence does not cover G52. In particular, IDVS
+changes vertex/tiler job generation and can produce incorrect positions
+or image corruption when a product-specific quirk is present.
+
+Keep the measured G72 (0x6201) and G76 (0x7201) defaults, but leave
+IDVS disabled on other v7 products until validated. PANVK_V7_IDVS=1
+remains available for an explicit A/B test; =0 still forces it off.
+
+Also make IDVS/previous-tiler overlap opt-in. That scheduling change was
+validated on G72/G76, not G52, and can affect job ordering. Setting
+PANVK_IDVS_OVERLAP=1 enables it for a controlled test.
+
+This is a conservative Redmi 14C correctness baseline, not a claim that
+IDVS is unsupported by Mali-G52.
+
+---
+ src/panfrost/vulkan/panvk_vX_shader.c      | 4 +++-
+ src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c | 3 ++-
+ 2 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -5528,7 +5528,9 @@ panvk_compile_shader(struct panvk_device *dev,
+-      const bool idvs_quirk = PAN_ARCH == 6 && prod == 0x6000 /* G71 */;
++      const bool idvs_quirk =
++         PAN_ARCH == 6 ||
++         (PAN_ARCH == 7 && prod != 0x6201 /* G72 */ &&
++          prod != 0x7201 /* G76 */);
+       const bool polygon_mode =
+          panvk_v7_vs_may_draw_nonfill(&dev->vk.enabled_features, state) ||
+          panvk_v7_vs_static_adjacency(state);
+diff --git a/src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c b/src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c
+--- a/src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c
++++ b/src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c
+@@ -790,7 +790,8 @@ panvk_per_arch(cmd_open_batch)(struct panvk_cmd_buffer *cmdbuf)
+       static int idvs_overlap = -1;
+       if (idvs_overlap < 0) {
+          const char *e = getenv("PANVK_IDVS_OVERLAP");
+-         idvs_overlap = !(e && e[0] == '0'); /* on by default; PANVK_IDVS_OVERLAP=0 turns it off */
++         idvs_overlap = e && e[0] == '1';
++         /* off by default; PANVK_IDVS_OVERLAP=1 enables it for A/B */
+       }
+       cmdbuf->cur_batch->vtc_jc.idvs_no_tiler_dep = idvs_overlap;
+    }
+-- 
+2.43.0
