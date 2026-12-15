@@ -162,13 +162,13 @@ int main(int argc, char **argv) {
   PRINT_FEATURE(&f12, runtimeDescriptorArray);
   if (EXT("VK_KHR_maintenance5")) PRINT_FEATURE(&m5, maintenance5);
   if (EXT("VK_KHR_maintenance6")) PRINT_FEATURE(&m6, maintenance6);
+  printf("\nDXVK D3D11 BASELINE FEATURES\n");
+  PRINT_FEATURE(&f2.features, geometryShader);
+  PRINT_FEATURE(&f2.features, tessellationShader);
+  PRINT_FEATURE(&f2.features, drawIndirectFirstInstance);
+  PRINT_FEATURE(&f2.features, multiDrawIndirect);
+  PRINT_FEATURE(&f2.features, textureCompressionBC);
   if (EXT("VK_EXT_transform_feedback")) {
-    printf("\nDXVK D3D11 BASELINE FEATURES\n");
-    PRINT_FEATURE(&f2.features, geometryShader);
-    PRINT_FEATURE(&f2.features, tessellationShader);
-    PRINT_FEATURE(&f2.features, drawIndirectFirstInstance);
-    PRINT_FEATURE(&f2.features, multiDrawIndirect);
-    PRINT_FEATURE(&f2.features, textureCompressionBC);
     PRINT_FEATURE(&xfb, transformFeedback);
     PRINT_FEATURE(&xfb, geometryStreams);
   } else printf("VK_EXT_transform_feedback feature structs: NOT QUERYABLE (extension absent)\n");
