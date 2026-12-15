@@ -14,14 +14,14 @@ Also try Winlator's app-specific external files directory when Download is
 not readable under scoped storage.
 
 ---
- src/panfrost/vulkan/panvk_instance.c | 19 ++++++++++++++-----
- 1 file changed, 14 insertions(+), 5 deletions(-)
+ src/panfrost/vulkan/panvk_instance.c | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
 
 diff --git a/src/panfrost/vulkan/panvk_instance.c b/src/panfrost/vulkan/panvk_instance.c
 index d4536251c93..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_instance.c
 +++ b/src/panfrost/vulkan/panvk_instance.c
-@@ -287,18 +287,27 @@ panvk_init_dri_options(struct panvk_instance *instance)
+@@ -287,20 +287,28 @@ panvk_init_dri_options(struct panvk_instance *instance)
  static void __attribute__((constructor))
  panvk_load_env_file(void)
  {
