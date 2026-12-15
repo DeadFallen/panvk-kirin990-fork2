@@ -20,7 +20,7 @@ diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_km
 index 93187ac7318..00000000000 100644
 --- a/src/panfrost/lib/kmod/kbase_kmod.c
 +++ b/src/panfrost/lib/kmod/kbase_kmod.c
-@@ -2124,7 +2124,7 @@ kbase_kmod_dev_create(int fd, uint32_t flags,
+@@ -2124,6 +2124,6 @@ kbase_kmod_dev_create(int fd, uint32_t flags,
         * PANVK_KBASE_NONBLOCK=0: blocking fd, poll before every read. */
        const char *nb = getenv("PANVK_KBASE_NONBLOCK");
        const int fl = fcntl(fd, F_GETFL);
@@ -28,7 +28,7 @@ index 93187ac7318..00000000000 100644
 +      if (nb && nb[0] == '1' && fl >= 0 &&
            fcntl(fd, F_SETFL, fl | O_NONBLOCK) == 0)
           kbase_dev->nonblock_events = true;
-@@ -3820,8 +3820,8 @@ kbase_kmod_jm_defer_begin(struct pan_kmod_dev *dev)
+@@ -3820,7 +3820,7 @@ kbase_kmod_jm_defer_begin(struct pan_kmod_dev *dev)
     static int on = -1;
     if (on < 0) {
        const char *e = getenv("PANVK_JM_SUBMIT_BATCH");
