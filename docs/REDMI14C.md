@@ -1,89 +1,85 @@
 # Redmi 14C target
 
-This fork is being adapted for one target only: Xiaomi Redmi 14C, MediaTek MT6769,
-Mali-G52 MC2, Android 16, ARM64 userspace. The package is experimental and must not
-be treated as compatible until it passes the device-side checks below.
+This fork targets Xiaomi Redmi 14C, MediaTek MT6769, Mali-G52 MC2, Android 16,
+ARM64 userspace. The package remains experimental; basic loading and game startup
+are confirmed, but rendering correctness and performance are not yet acceptable.
 
-## Important compatibility boundary
+## Confirmed device/runtime facts
 
-PanVK uses the stock `mali_kbase` kernel interface. The upstream project has a tested
-Mali-G52 MC2 / Helio G80 device, but that does **not** prove that this phone's kernel
-uAPI, gralloc, allocator, or Android 16 loader behave identically. Do not install a
-build over the working system driver and do not replace system/vendor libraries.
-No root or bootloader changes are required or assumed.
+- Android 16 / SDK 36, vendor API 35, kernel 6.6.118-android15, 4 KiB pages.
+- MediaTek dma-heap nodes are present; no `/dev/ion` node was visible from the
+  Termux context.
+- The PanVK runtime log identifies Kbase UAPI **11.46** and reports atom stride
+  **56 bytes** on this device. This is the observed active runtime choice.
+- GPU product ID and app-UID access to `/dev/mali0` remain unverified. Termux's
+  inability to list/open a device node does not prove that Winlator is denied.
+- Do not force the separate 72-byte compatibility fallback: it addresses a
+  different Bifrost kernel ABI failure and is not indicated by the Redmi log.
 
-Before changing kernel-facing code, record on the Redmi 14C:
-- GPU product ID and kbase version/uAPI, if exposed by sysfs;
-- read/write access to `/dev/mali0` from the Winlator app UID (not only Termux);
-- Vulkan device/driver properties and supported extensions from the vendor ICD;
-- gralloc mapper version and buffer formats/modifiers;
-- available dma-heap names and whether allocations work from the app UID.
+The build label is informational metadata, not an ABI selector. The Redmi build
+workflow now labels the known kernel/UAPI as
+`MT6769-kernel-6.6.118-uapi-11.46`.
 
-The kernel release and Android build fingerprint have already been recorded; `/proc/version`
-is denied to the unprivileged shell and is not required if the other fields are available.
+## Winlator package
 
-Confirmed from the device diagnostics: Android 16 / SDK 36, vendor API 35, kernel
-6.6.118-android15, 4 KiB pages, MediaTek dma-heap nodes are present, and no
-`/dev/ion` node was visible from the Termux context. The PanVK runtime log identifies Kbase UAPI 11.46 and reports atom stride 56 on this device. GPU product ID and app-UID access to `/dev/mali0` remain unverified from the available diagnostics. The observed 56-byte stride is the active runtime choice; the separate 72-byte compatibility fallback is for kernels that reject the 64-byte layout and is not a reason to force 72 bytes here. Termux's inability
-to list or open a device node is not proof that the Winlator app UID is denied.
+The dedicated Winlator WCP integration recognises a PanVK content type, constrains
+the payload path to the extracted WCP directory, installs the inner ZIP through
+the bounded AdrenoTools importer, and exposes the driver in the Graphics Driver
+and Renderer Driver selectors. Failed installs roll back.
 
-The PanVK build label is deliberately marked `uapi-unknown`: it is informational
-driver metadata, not a Kbase ABI selection. Do not copy the Kirin 990 or Vivo V21s
-compatibility assumptions into device code until the actual Redmi 14C probe data is known.
+The package is built by `scripts/build-redmi14c.sh` and
+`scripts/package-winlator-wcp.sh`. The WCP version code must increase when
+publishing a replacement package. The inner AdrenoTools driver ID also changes
+with `versionName`; changing only the WCP version code is insufficient.
 
-## Build
+## Runtime test history
 
-On a Linux x86_64 build host with the Android NDK and the upstream host dependencies:
+The first installed PanVK package confirmed ICD loading and advanced the test
+game beyond the menu, but produced green rendering artifacts. In the Vulkan
+renderer test, memory use reached about 85% and Android's UI became severely
+sluggish.
 
-```sh
-export ANDROID_NDK_ROOT=/path/to/android-ndk-r30
-scripts/build-redmi14c.sh work 0.1.1-redmi14c
-```
+The later controlled test used the **EGL renderer** with DXVK 1.12.0, Sarek,
+VKD3D disabled, and PanVK selected as the driver. The game advanced further but
+ran at approximately **2 FPS**, with green artifacts still present. Memory use
+was about **86%**, and Android's system UI remained responsive. The game was
+closed normally; the corresponding log contained no FORTIFY destroyed-mutex
+message, no explicit Vulkan OOM, GPU hang, or shader compiler failure.
 
-The build produces both an ARM64 AdrenoTools-compatible ZIP and a Winlator `.wcp`
-package in `work/dist`. The WCP contains `profile.json` plus the ZIP payload and is
-installed by the dedicated PanVK Content Manager integration. Set
-`PANVK_WCP_VERSION_CODE` when you need to publish a new monotonically increasing
-content version code (default: 3). The AdrenoTools `driverId` also changes with `versionName`; incrementing only the outer WCP `versionCode` does not replace an already installed inner driver.
+The log did contain frequent DXVK warnings for unsupported
+`D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX` and unknown `QueryInterface` requests.
+These are audit leads, not proven causes of the visible artifacts.
 
-## Winlator .wcp integration
+## Current investigation
 
-The original Ludashi Winlator Content Manager accepted XZ- or Zstandard-compressed
-tar archives containing `profile.json` and payload files, but only copied ordinary
-components into the Wine imagefs. A driver ZIP renamed to `.wcp` would therefore
-not have been installed as an AdrenoTools driver.
-
-The Winlator-side integration is now implemented on the Redmi 14C fork:
-1. a dedicated PanVK content type and WCP profile fields are recognised;
-2. the payload path is constrained to the extracted WCP directory;
-3. the inner ZIP is installed only through the existing bounded, path-safe AdrenoTools importer;
-4. the driver is exposed by the existing Graphics Driver and Renderer Driver selectors;
-5. failed installs roll back, and removal resets both graphics and renderer selections.
-
-The outer WCP is created by `scripts/package-winlator-wcp.sh`. The initial ARM64 package
-was built, imported on the Redmi 14C, and appeared in the Graphics Driver selector. The user
-reported an A/B difference: with the system driver the game does not progress beyond its menu;
-with PanVK selected through DXVK 1.12.0, the game appears/advances further, but the rendered
-image has green artifacts. The app did not crash; memory use reached about 85% and Android's
-system UI became severely sluggish. This confirms basic ICD loading and partial rendering, not
-correctness, stability, or conformance.
+1. **SSBO correctness:** the 16-byte bounded-load vectorizer in patch 0034 was
+   measured primarily on G76. It is now opt-in for this Redmi target; branchless
+   bounded loads remain enabled. This isolates the vector merge optimization
+   without removing the whole robust-load lowering.
+2. **Queue/synchronization:** patch 0079 is explicitly WIP and its submit batching
+   and nonblocking Kbase event handling have not passed CTS in this target fork.
+   Audit these independently before treating them as performance defaults.
+3. **Textures/formats:** verify BCn emulation, format advertisement, image copies,
+   and imported buffer layouts against the device's actual capabilities.
+4. **D3D11 resource sharing:** investigate keyed-mutex and interface-query paths
+   without assuming their warnings explain the artifacts.
+5. **Performance:** use GPU/CPU profiling only after correctness is improved.
+   Avoid enabling G76/G72-specific optimizations on G52 without validation.
 
 ## Validation gates
 
-1. Initial build and ELF inspection passed: AArch64 Android shared object and AdrenoTools ZIP/WCP.
-2. Separate user-space WCP installation passed; System/vendor fallback remains available.
-3. PanVK ICD loads and starts a game, but the Mali-G52 runtime capability report is still missing.
-4. Run the bundled DXVK capability probe, then swapchain/present, memory map/flush, and shader tests.
+1. Build and inspect the ARM64 shared library, AdrenoTools ZIP, and Winlator WCP.
+2. Confirm separate WCP import and driver selection in Winlator.
+3. Confirm runtime device identification, Kbase ABI path, and swapchain/present.
+4. Run buffer bounds, map/flush, texture-format, and shader correctness probes.
 5. Run Vulkan CTS smoke/regression subsets on the Redmi 14C, one process at a time.
-6. Test Renderer Driver = System first, then PanVK; test 32-bit and 64-bit separately.
-   MediaTek may require `WRAPPER_RESOURCE_TYPE=opaque`.
+6. Test 32-bit and 64-bit Winlator workloads separately; MediaTek may require
+   `WRAPPER_RESOURCE_TYPE=opaque`.
 7. Evaluate DXVK 2.4.1, then 2.7.1, then 3.2 only after the Vulkan baseline passes.
 
-## Current status
+## Status
 
-The initial Redmi 14C binary has been built and installed, and basic PanVK Vulkan game startup
-was observed. The system-driver control case stalls at the menu, while PanVK advances further
-but produces green artifacts; no app crash was observed, with memory use around 85% and severe
-system-UI slowdown. Correctness and stability remain unvalidated. No Redmi-specific CTS run or complete DXVK profile check has
-been completed. The kernel Kbase UAPI version is still unknown; successful initial game startup
-only confirms partial runtime compatibility, not full ABI coverage.
+PanVK loads and starts the test game, but the current result (green artifacts and
+about 2 FPS in EGL) is not usable. No Redmi-specific CTS pass or full DXVK profile
+has been established. The next WCP is a correctness-focused candidate, not a
+claim that the rendering issue is solved.
