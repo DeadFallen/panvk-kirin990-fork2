@@ -59,6 +59,7 @@ the 1.2.x series is in `patches/mesa-26.3/`). Bold rows are the ones users notic
 | 0079 | WIP JM performance changes: per-submit atom batching, nonblocking Kbase event reads, push-uniform reuse and shader-link caching. Not CTS-tested in this Redmi target; patch 0088 keeps batching and nonblocking reads off by default on G52, with explicit opt-in switches. |
 | **0087** | **Redmi G52 correctness guard:** the 16-byte bounded SSBO load vectorizer from 0034 is off by default; `PANVK_V7_SSBO_VEC=1` opts in. Branchless bounded-load lowering remains enabled. |
 | **0088** | **Redmi G52 queue correctness guard:** patch 0079's nonblocking Kbase event reads and deferred per-submit atom batching are off by default; `PANVK_KBASE_NONBLOCK=1` and `PANVK_JM_SUBMIT_BATCH=1` opt in separately. |
+| **0089** | **Redmi G52 shader correctness guard:** G76-measured CSEL fusion, vertex-load hoisting and branchless robust SSBO lowering are opt-in pending G52 validation. |
 
 Diagnostics (off unless enabled in `panvk_env.txt`): swapchain pixel check, extension hiding,
 failed-job batch description, GPU-time profiler, wait/latency statistics.
