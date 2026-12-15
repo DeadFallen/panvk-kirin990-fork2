@@ -1,7 +1,7 @@
 # Driver options (`panvk_env.txt`)
 
 The file is `/sdcard/Download/panvk_env.txt`; when the app can't read it,
-`/sdcard/Android/data/<package>/files/panvk_env.txt`. `KEY=VALUE` lines (only
+`/sdcard/Android/data/com.winlator.cmod/files/panvk_env.txt`. `KEY=VALUE` lines (only
 `PANVK_*`, `PAN_*`, `MESA_*`, `BIFROST_*` and `heap_memory_percent`) are put
 in the environment when the driver loads; a leading `!` overrides a variable
 the app already set.
