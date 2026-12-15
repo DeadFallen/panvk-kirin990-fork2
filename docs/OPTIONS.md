@@ -1,8 +1,10 @@
 # Driver options (`panvk_env.txt`)
 
 The file is `/sdcard/Download/panvk_env.txt`; when the app can't read it,
-`/sdcard/Android/data/<package>/files/panvk_env.txt`. `KEY=VALUE` lines (only `PANVK_*`, `PAN_*`, `MESA_*`, `BIFROST_*` and `heap_memory_percent`) are put in the environment when
-the driver loads; a leading `!` overrides a variable the app already set.
+`/sdcard/Android/data/<package>/files/panvk_env.txt`. `KEY=VALUE` lines (only
+`PANVK_*`, `PAN_*`, `MESA_*`, `BIFROST_*` and `heap_memory_percent`) are put
+in the environment when the driver loads; a leading `!` overrides a variable
+the app already set.
 
 | Option | Effect |
 |---|---|
@@ -20,10 +22,14 @@ the driver loads; a leading `!` overrides a variable the app already set.
 | `PANVK_V7_CPU_INDEX_RANGE=1` / `PANVK_V7_DIRECT_TEX_ALL=1` | experiments, off by default: index ranges found on the CPU (wrong if indices are written after the draw is recorded) / textures indexed straight from descriptor memory |
 | `PANVK_GRALLOC_GUESS_LINEAR=0` | refuse buffers without mapper metadata (old behaviour) |
 | `PANVK_JM_EXPORT_NOWAIT=1` | A/B only: sync-file export without waiting |
+| `PANVK_JM_SUBMIT_BATCH=0` | disable the WIP per-`vkQueueSubmit` atom batching from patch 0079; use for synchronization A/B |
+| `PANVK_KBASE_NONBLOCK=0` | disable patch 0079's nonblocking Kbase event reads; use for synchronization A/B |
 | `heap_memory_percent=0.42` | report a smaller device heap, so DXVK keeps less memory (NieR: 0.42; at 0.35 it can't load the next area) |
 | `BIFROST_NO_CSEL_FUSE=1` / `BIFROST_NO_HOIST=1` | A/B: no compare+select fusion / vertex shader loads where nir_opt_move puts them |
 | `PANVK_V7_IDVS=0` / `PANVK_V7_BATCH_MINMAX=0` / `PANVK_V7_HOIST=0` | A/B: no IDVS / one helper job per draw / helpers in place |
-| `PANVK_V7_NO_SSBO_VEC=1` / `PANVK_V7_BRANCHY_SSBO=1` | A/B: no 16-byte merge of storage-buffer loads / guarded loads |
+| `PANVK_V7_SSBO_VEC=1` | opt in to the 16-byte bounded SSBO load vectorizer (off by default in the Redmi G52 target build pending device correctness validation) |
+| `PANVK_V7_NO_SSBO_VEC=1` | force off SSBO load vectorization |
+| `PANVK_V7_BRANCHY_SSBO=1` | restore guarded branch-based bounded SSBO loads instead of branchless lowering |
 | `PANVK_SSBO_VEC_LOG=1` | log per shader how many storage-buffer loads were merged |
 | `BIFROST_MESA_DEBUG=shaders` + `PANVK_STDERR_FILE=/sdcard/Download/x.txt` | dump compiled shaders from a Winlator game (in ARMSX2 use a path in its `files/` directory; add `MESA_SHADER_CACHE_DISABLE=true`) |
 
