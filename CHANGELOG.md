@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3-redmi14c (conservative Mali-G52 baseline)
+
+- Keep G76-measured Bifrost compiler optimizations opt-in on the Redmi G52: CSEL fusion, vertex storage-load hoisting and branchless robust SSBO lowering. Existing safe fallbacks remain active by default; each optimization can be enabled independently for later A/B validation (patch 0089).
+- Retain the G52 guards from 0086–0088: IDVS/overlap, SSBO vectorization and WIP JM queue changes remain opt-in.
+- This is a correctness-isolation build, not a performance claim. DXVK 1.12 remains the baseline until texture output is correct.
+
 ## soulexit PanVK 1.0.004 (release page) — 2026-11-16
 
 Released on [soulexit/panvk-bifrost-soulexit](https://github.com/soulexit/panvk-bifrost-soulexit)
