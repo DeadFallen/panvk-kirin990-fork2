@@ -1,0 +1,82 @@
+From 9a7f5b2c4d6e8f00112233445566778899aabbcc Mon Sep 17 00:00:00 2001
+From: DeadFallen <deadfallen@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 20:10:00 +0000
+Subject: [PATCH 89/89] panvk: gate G76-tuned Bifrost shader optimizations on
+ Redmi G52
+
+The CSEL fusion and vertex storage-load hoisting in patches 0040/0041
+were measured on Mali-G76. They alter shader instruction selection and
+load scheduling, but have no validation on the Redmi 14C Mali-G52.
+
+Likewise, branchless robust SSBO lowering from patch 0034 remains enabled
+on G52 even though only its 16-byte vectorizer was made opt-in by patch
+0087. Keep the known branch-guarded implementation as the G52 baseline.
+
+Make all three optimizations explicit opt-ins:
+- BIFROST_CSEL_FUSE=1
+- BIFROST_HOIST=1
+- PANVK_V7_BRANCHLESS_SSBO=1
+
+The existing BIFROST_NO_* and PANVK_V7_BRANCHY_SSBO=1 switches remain
+force-off overrides. This favors a conservative correctness baseline;
+the optimizations can be re-enabled independently after validation.
+
+---
+ src/panfrost/compiler/bifrost/bifrost_compile.c | 14 ++++++++++++--
+ src/panfrost/vulkan/panvk_vX_shader.c           |  4 +++-
+ 2 files changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
+index 971744df38a..00000000000 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_compile.c
++++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
+@@ -2969,7 +2969,14 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+        * float compares and CSEL may differ on NaN, and equality compares are
+        * rarely selected on.
+        */
++      static int csel_fuse = -1;
++      if (csel_fuse < 0) {
++         const char *enable = getenv("BIFROST_CSEL_FUSE");
++         const char *disable = getenv("BIFROST_NO_CSEL_FUSE");
++         csel_fuse = enable && enable[0] == '1' &&
++                     !(disable && disable[0] == '1');
++      }
+       nir_alu_instr *cmp = nir_src_as_alu(instr->src[0].src);
+-      if (sz == 32 && comps == 1 && cmp && !getenv("BIFROST_NO_CSEL_FUSE") &&
++      if (sz == 32 && comps == 1 && cmp && csel_fuse &&
+           nir_src_bit_size(cmp->src[0].src) == 32) {
+          nir_alu_type T = nir_type_invalid;
+ 
+@@ -4514,7 +4521,14 @@ bi_compile_variant_nir(nir_shader *nir,
+       }
+    }
+ 
+-   if (nir->info.stage == MESA_SHADER_VERTEX && !getenv("BIFROST_NO_HOIST"))
++   static int hoist_vs_loads = -1;
++   if (hoist_vs_loads < 0) {
++      const char *enable = getenv("BIFROST_HOIST");
++      const char *disable = getenv("BIFROST_NO_HOIST");
++      hoist_vs_loads = enable && enable[0] == '1' &&
++                       !(disable && disable[0] == '1');
++   }
++   if (nir->info.stage == MESA_SHADER_VERTEX && hoist_vs_loads)
+       NIR_PASS(_, nir, bi_hoist_vs_loads);
+ 
+    /* If nothing is pushed, all UBOs need to be uploaded */
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index 5e1d49b39bb..00000000000 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -424,8 +424,9 @@ panvk_v7_branchless_ssbo(void)
+    static int v = -1;
+    if (v < 0) {
+-      const char *e = getenv("PANVK_V7_BRANCHY_SSBO");
+-      v = !(e && e[0] == '1');
++      const char *e = getenv("PANVK_V7_BRANCHLESS_SSBO");
++      const char *no = getenv("PANVK_V7_BRANCHY_SSBO");
++      v = e && e[0] == '1' && !(no && no[0] == '1');
+    }
+    return v;
+ }
+-- 
+2.43.0
