@@ -22,8 +22,8 @@ the app already set.
 | `PANVK_V7_CPU_INDEX_RANGE=1` / `PANVK_V7_DIRECT_TEX_ALL=1` | experiments, off by default: index ranges found on the CPU (wrong if indices are written after the draw is recorded) / textures indexed straight from descriptor memory |
 | `PANVK_GRALLOC_GUESS_LINEAR=0` | refuse buffers without mapper metadata (old behaviour) |
 | `PANVK_JM_EXPORT_NOWAIT=1` | A/B only: sync-file export without waiting |
-| `PANVK_JM_SUBMIT_BATCH=0` | disable the WIP per-`vkQueueSubmit` atom batching from patch 0079; use for synchronization A/B |
-| `PANVK_KBASE_NONBLOCK=0` | disable patch 0079's nonblocking Kbase event reads; use for synchronization A/B |
+| `PANVK_JM_SUBMIT_BATCH=1` | opt in to WIP per-`vkQueueSubmit` atom batching from patch 0079 (off by default on G52) |
+| `PANVK_KBASE_NONBLOCK=1` | opt in to patch 0079's nonblocking Kbase event reads (off by default on G52) |
 | `heap_memory_percent=0.42` | report a smaller device heap, so DXVK keeps less memory (NieR: 0.42; at 0.35 it can't load the next area) |
 | `BIFROST_NO_CSEL_FUSE=1` / `BIFROST_NO_HOIST=1` | A/B: no compare+select fusion / vertex shader loads where nir_opt_move puts them |
 | `PANVK_V7_IDVS=0` / `PANVK_V7_BATCH_MINMAX=0` / `PANVK_V7_HOIST=0` | A/B: no IDVS / one helper job per draw / helpers in place |
