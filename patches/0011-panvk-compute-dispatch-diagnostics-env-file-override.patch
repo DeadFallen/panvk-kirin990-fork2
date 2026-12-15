@@ -82,7 +82,8 @@ index 4cda0f18949..92401762059 100644
 +      const bool force = line[0] == '!';
 +      const char *key = force ? line + 1 : line;
 +      if (strncmp(key, "PANVK_", 6) && strncmp(key, "PAN_", 4) &&
-+          strncmp(key, "MESA_", 5))
++          strncmp(key, "MESA_", 5) && strncmp(key, "BIFROST_", 8) &&
++          strcmp(key, "heap_memory_percent"))
           continue;
 -      setenv(line, eq + 1, 0);
 +      setenv(key, eq + 1, force);
