@@ -4,7 +4,7 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$ROOT/work}"
-VERSION="${2:-0.1.1-redmi14c}"
+VERSION="${2:-0.1.2-redmi14c}"
 export PANVK_TARGET_NAME=PanVK-G52-MT6769-Redmi14C
 export PANVK_TARGET_GPU="Mali-G52 MC2"
 export PANVK_TARGET_PLATFORM="Xiaomi Redmi 14C / MediaTek MT6769"
