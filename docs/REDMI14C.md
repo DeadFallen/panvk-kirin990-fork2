@@ -24,8 +24,7 @@ is denied to the unprivileged shell and is not required if the other fields are 
 
 Confirmed from the device diagnostics: Android 16 / SDK 36, vendor API 35, kernel
 6.6.118-android15, 4 KiB pages, MediaTek dma-heap nodes are present, and no
-`/dev/ion` node was visible from the Termux context. The kernel's Kbase UAPI version,
-GPU product ID and app-UID access to `/dev/mali0` are still unknown. Termux's inability
+`/dev/ion` node was visible from the Termux context. The PanVK runtime log identifies Kbase UAPI 11.46 and reports atom stride 56 on this device. GPU product ID and app-UID access to `/dev/mali0` remain unverified from the available diagnostics. The observed 56-byte stride is the active runtime choice; the separate 72-byte compatibility fallback is for kernels that reject the 64-byte layout and is not a reason to force 72 bytes here. Termux's inability
 to list or open a device node is not proof that the Winlator app UID is denied.
 
 The PanVK build label is deliberately marked `uapi-unknown`: it is informational
