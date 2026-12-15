@@ -10,7 +10,7 @@ Subject: [PATCH 05/69] panvk: env-file options and swapchain pixel diagnostics
  src/panfrost/vulkan/panvk_image.c           |  5 ++
  src/panfrost/vulkan/panvk_instance.c        | 27 ++++++
  src/panfrost/vulkan/panvk_physical_device.c |  2 +
- 5 files changed, 135 insertions(+)
+ 5 files changed, 143 insertions(+)
 
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 index 7bd6eb80ec9..29182b35efe 100644
@@ -182,18 +182,20 @@ index 1d1ebf966d7..d4536251c93 100644
  /*
   * Copyright © 2021 Collabora Ltd.
   * Copyright © 2026 NXP
-@@ -284,6 +286,31 @@ panvk_init_dri_options(struct panvk_instance *instance)
+@@ -284,6 +286,39 @@ panvk_init_dri_options(struct panvk_instance *instance)
                             });
  }
  
-+/* Testing aid: KEY=VALUE lines from /sdcard/Download/panvk_env.txt are put
-+ * in the environment when the driver is loaded, so options can be changed
-+ * inside apps (Winlator) whose environment cannot be edited.  Only PANVK_*,
-+ * PAN_* and MESA_* keys; existing variables are kept. */
++/* Testing aid: KEY=VALUE lines from panvk_env.txt configure diagnostics
++ * and A/B switches inside apps (Winlator) whose process environment cannot
++ * be edited. Existing app variables are preserved unless the key is prefixed
++ * with '!'. */
 +static void __attribute__((constructor))
 +panvk_load_env_file(void)
 +{
 +   FILE *f = fopen("/sdcard/Download/panvk_env.txt", "r");
++   if (!f)
++      f = fopen("/sdcard/Android/data/com.winlator.cmod/files/panvk_env.txt", "r");
 +   if (!f)
 +      return;
 +   char line[256];
@@ -202,11 +204,17 @@ index 1d1ebf966d7..d4536251c93 100644
 +      char *eq = strchr(line, '=');
 +      if (!eq || line[0] == '#')
 +         continue;
-+      *eq = 0;
-+      if (strncmp(line, "PANVK_", 6) && strncmp(line, "PAN_", 4) &&
-+          strncmp(line, "MESA_", 5))
++      bool override = line[0] == '!';
++      char *key = line + override;
++      eq = strchr(key, '=');
++      if (!eq)
 +         continue;
-+      setenv(line, eq + 1, 0);
++      *eq = 0;
++      if (strncmp(key, "PANVK_", 6) && strncmp(key, "PAN_", 4) &&
++          strncmp(key, "MESA_", 5) && strncmp(key, "BIFROST_", 8) &&
++          strcmp(key, "heap_memory_percent"))
++         continue;
++      setenv(key, eq + 1, override ? 1 : 0);
 +   }
 +   fclose(f);
 +}
