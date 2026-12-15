@@ -31,6 +31,8 @@ index 971744df38a..00000000000 100644
 --- a/src/panfrost/compiler/bifrost/bifrost_compile.c
 +++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
 @@ -2970,4 +2970,6 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
++      const bool csel_fuse = getenv("BIFROST_CSEL_FUSE") &&
++                             !getenv("BIFROST_NO_CSEL_FUSE");
        nir_alu_instr *cmp = nir_src_as_alu(instr->src[0].src);
 -      if (sz == 32 && comps == 1 && cmp && !getenv("BIFROST_NO_CSEL_FUSE") &&
 +      if (sz == 32 && comps == 1 && cmp && csel_fuse &&
