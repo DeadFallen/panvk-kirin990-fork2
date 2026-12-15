@@ -1,8 +1,27 @@
-# Copy to /sdcard/Download/panvk_env.txt to enable options at driver load.
-# KEY=VALUE (PANVK_*, PAN_*, MESA_*); "!KEY=VALUE" overrides a value the app set.
+# Put this file at /sdcard/Download/panvk_env.txt, or at
+# /sdcard/Android/data/com.winlator.cmod/files/panvk_env.txt.
+# Read at PanVK load. Accepted keys: PANVK_*, PAN_*, MESA_*, BIFROST_*,
+# and heap_memory_percent. Existing app variables are preserved unless the
+# line starts with ! (explicit override).
 # Delete the file (or leave only comments) for normal use.
+
+# Diagnostics (logcat):
 #PANVK_GPU_PROF=1
+#PANVK_GPU_TS=1
+#PANVK_SELFPROF=1
+
+# Redmi G52 correctness/performance A/B:
+#PANVK_V7_SSBO_VEC=1
+#PANVK_JM_SUBMIT_BATCH=1
+#PANVK_KBASE_NONBLOCK=1
+#PANVK_V7_IDVS=1
+#PANVK_IDVS_OVERLAP=1
+
+# Texture / shader diagnostics:
 #PANVK_G76_DIAG=1
 #PANVK_HIDE_EXTS=VK_KHR_incremental_present
 #MESA_SPIRV_DUMP_PATH=/sdcard/Download/spv
 #!MESA_SHADER_CACHE_DISABLE=true
+
+# Example: cap the heap exposed to DXVK to reduce its memory commitment.
+#heap_memory_percent=0.42
