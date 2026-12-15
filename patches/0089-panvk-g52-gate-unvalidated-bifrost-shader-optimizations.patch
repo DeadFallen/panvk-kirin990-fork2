@@ -30,7 +30,7 @@ diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/comp
 index 971744df38a..00000000000 100644
 --- a/src/panfrost/compiler/bifrost/bifrost_compile.c
 +++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
-@@ -2969,7 +2969,14 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+@@ -2969,5 +2969,12 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
         * float compares and CSEL may differ on NaN, and equality compares are
         * rarely selected on.
         */
@@ -67,7 +67,7 @@ diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_v
 index 5e1d49b39bb..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -424,8 +424,9 @@ panvk_v7_branchless_ssbo(void)
+@@ -424,6 +424,7 @@ panvk_v7_branchless_ssbo(void)
     static int v = -1;
     if (v < 0) {
 -      const char *e = getenv("PANVK_V7_BRANCHY_SSBO");
