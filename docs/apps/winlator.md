@@ -24,6 +24,8 @@ These are the settings all results below were measured with (Winlator cmod 4.1).
 | **Wrapper BCn emulation** | **None** | the G76 decodes BC1–BC7 natively (tested). With emulation on (`WRAPPER_EMULATE_BCN=3`) the wrapper turns BC textures into RGBA8 images and uploads them from too little data: garbage textures, and up to 1.2.3 a lost device (NieR:Automata with DXVK 2.7) |
 | Present mode | default (FIFO/mailbox) | no measurable difference on NieR |
 
+On Mali-G52 (Bifrost v7), PanVK's own BC decoder uses compute jobs rather than native BC sampling. Keep **Winlator's Wrapper BCn emulation set to `None`** here too: the wrapper layer must not decode and expand the same textures a second time. The PanVK log line `BC emulation on` describes the driver's internal decoder, not the Winlator wrapper setting.
+
 Optional driver options can be set without rebuilding through a text file read at
 driver load, `/sdcard/Download/panvk_env.txt`, or for apps without storage access (Eden)
 `/sdcard/Android/data/<package>/files/panvk_env.txt` (see *Diagnostics*). Leave it absent or
