@@ -13,8 +13,8 @@ PANVK_JM_SUBMIT_BATCH=1 opts in to per-submit atom batching.
 Explicit =0 continues to force the old path.
 
 ---
- src/panfrost/lib/kmod/kbase_kmod.c | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ src/panfrost/lib/kmod/kbase_kmod.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 index 93187ac7318..00000000000 100644
@@ -28,7 +28,7 @@ index 93187ac7318..00000000000 100644
 +      if (nb && nb[0] == '1' && fl >= 0 &&
            fcntl(fd, F_SETFL, fl | O_NONBLOCK) == 0)
           kbase_dev->nonblock_events = true;
-@@ -3820,7 +3820,7 @@ kbase_kmod_jm_defer_begin(struct pan_kmod_dev *dev)
+@@ -3820,8 +3820,8 @@ kbase_kmod_jm_defer_begin(struct pan_kmod_dev *dev)
     static int on = -1;
     if (on < 0) {
        const char *e = getenv("PANVK_JM_SUBMIT_BATCH");
