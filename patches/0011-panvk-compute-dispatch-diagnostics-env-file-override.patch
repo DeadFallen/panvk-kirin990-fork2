@@ -72,7 +72,7 @@ diff --git a/src/panfrost/vulkan/panvk_instance.c b/src/panfrost/vulkan/panvk_in
 index 4cda0f18949..92401762059 100644
 --- a/src/panfrost/vulkan/panvk_instance.c
 +++ b/src/panfrost/vulkan/panvk_instance.c
-@@ -303,10 +303,14 @@ panvk_load_env_file(void)
+@@ -303,10 +303,13 @@ panvk_load_env_file(void)
        if (!eq || line[0] == '#')
           continue;
        *eq = 0;
