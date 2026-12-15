@@ -9,8 +9,8 @@ lowered inside Winlator.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/panfrost/vulkan/panvk_instance.c | 7 +++++--
- 1 file changed, 5 insertions(+), 2 deletions(-)
+ src/panfrost/vulkan/panvk_instance.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/src/panfrost/vulkan/panvk_instance.c b/src/panfrost/vulkan/panvk_instance.c
 index 92401762059..8fe8689d0ca 100644
@@ -21,11 +21,11 @@ index 92401762059..8fe8689d0ca 100644
   * in the environment when the driver is loaded, so options can be changed
   * inside apps (Winlator) whose environment cannot be edited.  Only PANVK_*,
 - * PAN_* and MESA_* keys; existing variables are kept. */
-+ * PAN_*, MESA_* and heap_memory_percent; existing variables are kept. */
++ * PANVK_*, PAN_*, MESA_*, BIFROST_* and heap_memory_percent; existing variables are kept. */
  static void __attribute__((constructor))
  panvk_load_env_file(void)
  {
-@@ -306,8 +306,11 @@ panvk_load_env_file(void)
+@@ -306,8 +306,12 @@ panvk_load_env_file(void)
        /* "!KEY=VALUE" replaces a variable the app already set. */
        const bool force = line[0] == '!';
        const char *key = force ? line + 1 : line;
@@ -34,7 +34,8 @@ index 92401762059..8fe8689d0ca 100644
 +       * size (256 MiB chunks above ~3.8 GiB of heap). */
        if (strncmp(key, "PANVK_", 6) && strncmp(key, "PAN_", 4) &&
 -          strncmp(key, "MESA_", 5))
-+          strncmp(key, "MESA_", 5) && strcmp(key, "heap_memory_percent"))
++          strncmp(key, "MESA_", 5) && strncmp(key, "BIFROST_", 8) &&
++          strcmp(key, "heap_memory_percent"))
           continue;
        setenv(key, eq + 1, force);
     }
