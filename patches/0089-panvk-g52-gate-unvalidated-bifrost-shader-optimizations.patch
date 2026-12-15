@@ -30,17 +30,12 @@ diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/comp
 index 971744df38a..00000000000 100644
 --- a/src/panfrost/compiler/bifrost/bifrost_compile.c
 +++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
-@@ -2969,7 +2969,14 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+@@ -2969,7 +2969,9 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
         * float compares and CSEL may differ on NaN, and equality compares are
         * rarely selected on.
         */
-+      static int csel_fuse = -1;
-+      if (csel_fuse < 0) {
-+         const char *enable = getenv("BIFROST_CSEL_FUSE");
-+         const char *disable = getenv("BIFROST_NO_CSEL_FUSE");
-+         csel_fuse = enable && enable[0] == '1' &&
-+                     !(disable && disable[0] == '1');
-+      }
++      const bool csel_fuse = getenv("BIFROST_CSEL_FUSE") &&
++                             !getenv("BIFROST_NO_CSEL_FUSE");
        nir_alu_instr *cmp = nir_src_as_alu(instr->src[0].src);
 -      if (sz == 32 && comps == 1 && cmp && !getenv("BIFROST_NO_CSEL_FUSE") &&
 +      if (sz == 32 && comps == 1 && cmp && csel_fuse &&
