@@ -62,10 +62,12 @@ The Winlator-side integration is now implemented on the Redmi 14C fork:
 5. failed installs roll back, and removal resets both graphics and renderer selections.
 
 The outer WCP is created by `scripts/package-winlator-wcp.sh`. The initial ARM64 package
-was built, imported on the Redmi 14C, and appeared in the Graphics Driver selector. A game
-started through PanVK Vulkan, confirming basic ICD loading and enough Kbase access for
-initial rendering. This is not a stability or conformance result: the user observed green
-rendering artifacts and severe memory pressure / system UI slowdown.
+was built, imported on the Redmi 14C, and appeared in the Graphics Driver selector. The user
+reported an A/B difference: with the system driver the game does not progress beyond its menu;
+with PanVK selected through DXVK 1.12.0, the game appears/advances further, but the rendered
+image has green artifacts. The app did not crash; memory use reached about 85% and Android's
+system UI became severely sluggish. This confirms basic ICD loading and partial rendering, not
+correctness, stability, or conformance.
 
 ## Validation gates
 
@@ -81,7 +83,8 @@ rendering artifacts and severe memory pressure / system UI slowdown.
 ## Current status
 
 The initial Redmi 14C binary has been built and installed, and basic PanVK Vulkan game startup
-was observed. It is not yet validated for correctness or stability: green artifacts and high
-memory pressure remain open. No Redmi-specific CTS run or complete DXVK profile check has
+was observed. The system-driver control case stalls at the menu, while PanVK advances further
+but produces green artifacts; no app crash was observed, with memory use around 85% and severe
+system-UI slowdown. Correctness and stability remain unvalidated. No Redmi-specific CTS run or complete DXVK profile check has
 been completed. The kernel Kbase UAPI version is still unknown; successful initial game startup
 only confirms partial runtime compatibility, not full ABI coverage.
