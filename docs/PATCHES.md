@@ -24,7 +24,7 @@ the 1.2.x series is in `patches/mesa-26.3/`). Bold rows are the ones users notic
 | 0029, 0030 | One device-wide shader stack buffer and `heap_memory_percent` to reduce driver/DXVK memory use. |
 | 0031, 0033 | GPU profiler lines (memory, draws, shaders); `BIFROST_*` keys and `PANVK_STDERR_FILE` for shader dumps. |
 | 0032 | Index-range helper jobs of indexed draws moved to the head of the batch behind one barrier. |
-| **0034** | **Robust storage-buffer loads:** branchless bounded loads plus merging adjacent 32-bit reads into 16-byte loads. The merge optimization was measured primarily on G76; patch 0080 makes it opt-in for the Redmi G52 until device correctness is established. |
+| **0034** | **Robust storage-buffer loads:** branchless bounded loads plus merging adjacent 32-bit reads into 16-byte loads. The merge optimization was measured primarily on G76; patch 0087 makes it opt-in for the Redmi G52 until device correctness is established. |
 | **0035** | **One index-range helper job per batch** instead of one per indexed draw. |
 | **0036** | Vertex shaders could read stale descriptor tables on draws without IDVS; draws now wait for their descriptor copy job. |
 | 0037, 0038 | Batched index-range helpers and cheaper robust-buffer bounds checks. |
@@ -55,8 +55,8 @@ the 1.2.x series is in `patches/mesa-26.3/`). Bold rows are the ones users notic
 | **0069** | **Renderer on Android 16:** request linear swapchain/AHB images where needed. |
 | 0070 | Huawei Bifrost fallback: if a 64-byte JM atom is rejected, retry with the 72-byte layout. The Redmi log reports 56 bytes; do not force this fallback. |
 | 0071–0078 | Additional physical-device/Android capability handling, JM scheduling and draw-path optimizations; IDVS defaults are device-specific (G72/G76 evidence is not G52 validation). |
-| 0079 | WIP JM performance changes: per-submit atom batching, nonblocking Kbase event reads, push-uniform reuse and shader-link caching. Not CTS-tested in this Redmi target; patch 0081 keeps batching and nonblocking reads off by default on G52, with explicit opt-in switches. |
-| **0080** | **Redmi G52 correctness guard:** the 16-byte bounded SSBO load vectorizer from 0034 is off by default; `PANVK_V7_SSBO_VEC=1` opts in. Branchless bounded-load lowering remains enabled. |
+| 0079 | WIP JM performance changes: per-submit atom batching, nonblocking Kbase event reads, push-uniform reuse and shader-link caching. Not CTS-tested in this Redmi target; patch 0088 keeps batching and nonblocking reads off by default on G52, with explicit opt-in switches. |
+| **0087** | **Redmi G52 correctness guard:** the 16-byte bounded SSBO load vectorizer from 0034 is off by default; `PANVK_V7_SSBO_VEC=1` opts in. Branchless bounded-load lowering remains enabled. |
 
 Diagnostics (off unless enabled in `panvk_env.txt`): swapchain pixel check, extension hiding,
 failed-job batch description, GPU-time profiler, wait/latency statistics.
