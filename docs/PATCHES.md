@@ -9,6 +9,7 @@ the 1.2.x series is in `patches/mesa-26.3/`). Bold rows are the ones users notic
 | 0002 | Huawei gralloc has no mapper4 metadata → read width/stride/AFBC flag from Huawei's `private_handle_t`. |
 | 0003 | On JM the sync-file export was disabled, so the Vulkan runtime had no SYNC_FD semaphores and Winlator's wrapper hung in `vkAcquireNextImageKHR`. Export now waits for the payload and returns a signaled (-1) fence. |
 | 0004 | "Overlap" mode split the tiler heap into two 64 MiB halves → tiler out-of-memory on big frames on the G76. Off by default on Bifrost. |
+| 0005, 0011 | Winlator `panvk_env.txt`: reads Download or the app-specific files directory; supports `PANVK_*`, `PAN_*`, `MESA_*`, `BIFROST_*`, and `heap_memory_percent`. A leading `!` overrides an app-set variable. |
 | 0007 | Swapchain buffers from Huawei gralloc were AFBC (unusable) → request CPU-access usage so gralloc allocates them linear. |
 | 0010 | Samsung (A51, AOSP 16, HIDL mapper 2.x only): import buffers as linear when no mapper metadata exists. |
 | **0012** | **NieR:Automata hang:** a D3D11 compute shader with 32×30 = 960 invocations per workgroup; the G76 holds at most 384 → the barrier deadlocked and the kernel killed the job (`event=0x4`, DEVICE_LOST). New compiler pass: if all barriers are top-level, the workgroup runs as K copies per hardware invocation (960 → 5 × 192), regions between barriers are emitted once per logical invocation. |
