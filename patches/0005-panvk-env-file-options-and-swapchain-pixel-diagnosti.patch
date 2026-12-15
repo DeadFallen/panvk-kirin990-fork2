@@ -8,9 +8,9 @@ Subject: [PATCH 05/69] panvk: env-file options and swapchain pixel diagnostics
  src/panfrost/lib/kmod/kbase_kmod.c          | 99 +++++++++++++++++++++
  src/panfrost/lib/kmod/kbase_kmod.h          |  2 +
  src/panfrost/vulkan/panvk_image.c           |  5 ++
- src/panfrost/vulkan/panvk_instance.c        | 29 ++++++++
+ src/panfrost/vulkan/panvk_instance.c        | 27 +++++++
  src/panfrost/vulkan/panvk_physical_device.c |  2 +
- 5 files changed, 137 insertions(+)
+ 5 files changed, 135 insertions(+)
 
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 index 7bd6eb80ec9..29182b35efe 100644
@@ -182,7 +182,7 @@ index 1d1ebf966d7..d4536251c93 100644
  /*
   * Copyright © 2021 Collabora Ltd.
   * Copyright © 2026 NXP
-@@ -284,6 +286,33 @@ panvk_init_dri_options(struct panvk_instance *instance)
+@@ -284,6 +286,31 @@ panvk_init_dri_options(struct panvk_instance *instance)
                             });
  }
  
@@ -194,8 +194,6 @@ index 1d1ebf966d7..d4536251c93 100644
 +panvk_load_env_file(void)
 +{
 +   FILE *f = fopen("/sdcard/Download/panvk_env.txt", "r");
-+   if (!f)
-+      f = fopen("/sdcard/Android/data/com.winlator.cmod/files/panvk_env.txt", "r");
 +   if (!f)
 +      return;
 +   char line[256];
