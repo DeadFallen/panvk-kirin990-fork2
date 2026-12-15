@@ -30,7 +30,7 @@ diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/comp
 index 971744df38a..00000000000 100644
 --- a/src/panfrost/compiler/bifrost/bifrost_compile.c
 +++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
-@@ -2969,7 +2969,9 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+@@ -2969,8 +2969,10 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
         * float compares and CSEL may differ on NaN, and equality compares are
         * rarely selected on.
         */
