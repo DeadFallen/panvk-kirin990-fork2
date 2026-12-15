@@ -1,0 +1,39 @@
+From 4e2f0a3b8c2f7b19d8a6e4c2b1f0a9d8c7e6f502 Mon Sep 17 00:00:00 2001
+From: DeadFallen <deadfallen@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 19:05:00 +0300
+Subject: [PATCH 88/88] panvk/kbase: keep WIP JM queue changes opt-in on G52
+
+Patch 0079 is explicitly WIP and not CTS-tested. Its nonblocking event
+reader and per-submit deferred atom batching were measured on a different
+device/workload. Keep the known synchronous/per-atom path as the Redmi G52
+default until target-side queue and fence correctness is established.
+
+PANVK_KBASE_NONBLOCK=1 opts in to nonblocking event reads.
+PANVK_JM_SUBMIT_BATCH=1 opts in to per-submit atom batching.
+Explicit =0 continues to force the old path.
+
+---
+ src/panfrost/lib/kmod/kbase_kmod.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
+index 93187ac7318..00000000000 100644
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -2124,7 +2124,7 @@ kbase_kmod_dev_create(int fd, uint32_t flags,
+        * PANVK_KBASE_NONBLOCK=0: blocking fd, poll before every read. */
+       const char *nb = getenv("PANVK_KBASE_NONBLOCK");
+       const int fl = fcntl(fd, F_GETFL);
+-      if (!(nb && nb[0] == '0') && fl >= 0 &&
++      if (nb && nb[0] == '1' && fl >= 0 &&
+           fcntl(fd, F_SETFL, fl | O_NONBLOCK) == 0)
+          kbase_dev->nonblock_events = true;
+@@ -3820,7 +3820,7 @@ kbase_kmod_jm_defer_begin(struct pan_kmod_dev *dev)
+    static int on = -1;
+    if (on < 0) {
+       const char *e = getenv("PANVK_JM_SUBMIT_BATCH");
+-      on = !(e && e[0] == '0');
++      on = e && e[0] == '1';
+    }
+    if (!on || kd->is_csf || kd->atom_stride > KBASE_DEFER_STRIDE_MAX)
+       return;
