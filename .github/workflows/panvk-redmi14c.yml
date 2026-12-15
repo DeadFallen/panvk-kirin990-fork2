@@ -34,7 +34,7 @@ jobs:
       PANVK_TARGET_NAME: PanVK-G52-MT6769-Redmi14C
       PANVK_TARGET_GPU: Mali-G52 MC2
       PANVK_TARGET_PLATFORM: Xiaomi Redmi 14C / MediaTek MT6769
-      PANVK_KBASE_RELEASE: MT6769-kernel-6.6.118-uapi-unknown
+      PANVK_KBASE_RELEASE: MT6769-kernel-6.6.118-uapi-11.46
       PANVK_PACKAGE_AUTHOR: DeadFallen
       PANVK_WCP_VERSION_CODE: 3
     steps:
