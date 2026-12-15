@@ -10,7 +10,7 @@ Subject: [PATCH 11/69] panvk: compute dispatch diagnostics, env-file overrides
  src/panfrost/vulkan/panvk_instance.c           | 11 ++++++++---
  src/panfrost/vulkan/panvk_shader.h             | 4 ++++
  src/panfrost/vulkan/panvk_vX_shader.c          | 4 ++++
- 6 files changed, 34 insertions(+), 5 deletions(-)
+ 6 files changed, 33 insertions(+), 5 deletions(-)
 
 diff --git a/src/panfrost/vulkan/jm/panvk_cmd_buffer.h b/src/panfrost/vulkan/jm/panvk_cmd_buffer.h
 index 39373603881..42e9d9a085b 100644
@@ -72,7 +72,7 @@ diff --git a/src/panfrost/vulkan/panvk_instance.c b/src/panfrost/vulkan/panvk_in
 index 4cda0f18949..92401762059 100644
 --- a/src/panfrost/vulkan/panvk_instance.c
 +++ b/src/panfrost/vulkan/panvk_instance.c
-@@ -303,10 +303,15 @@ panvk_load_env_file(void)
+@@ -303,10 +303,14 @@ panvk_load_env_file(void)
        if (!eq || line[0] == '#')
           continue;
        *eq = 0;
