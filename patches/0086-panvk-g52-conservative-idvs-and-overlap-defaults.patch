@@ -21,14 +21,14 @@ This is a conservative Redmi 14C correctness baseline, not a claim that
 IDVS is unsupported by Mali-G52.
 
 ---
- src/panfrost/vulkan/panvk_vX_shader.c      | 4 +++-
+ src/panfrost/vulkan/panvk_vX_shader.c        | 4 +++-
  src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c | 3 ++-
  2 files changed, 5 insertions(+), 2 deletions(-)
 
 diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -5528,7 +5528,9 @@ panvk_compile_shader(struct panvk_device *dev,
+@@ -5528,3 +5528,6 @@ panvk_compile_shader(struct panvk_device *dev,
 -      const bool idvs_quirk = PAN_ARCH == 6 && prod == 0x6000 /* G71 */;
 +      const bool idvs_quirk =
 +         PAN_ARCH == 6 ||
