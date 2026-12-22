@@ -473,3 +473,10 @@ Sources inspected:
 - MediaTek `mali_kbase_jm.c` (blob `cac12df225a0e86724ad366b521761a39e100d49`): scheduler return/requeue path for STOPPED and REMOVED_FROM_NEXT.
 
 **Confidence boundary:** this source-level behavior is established for the inspected r49p1 tree. Before treating it as definitive for the Redmi 14C runtime, confirm the shipped module's exact DDK revision/build identity if a read-only system interface exposes it. No root, module replacement, or device modification is required or proposed. No source code was changed; no build/CI/device test was run.
+
+
+#### Redmi 14C / Bifrost v7 dependency-type narrowing
+
+The pinned PanVK queue helper `dep_type()` only consults the current-submit bitset under `#if PAN_ARCH == 9`. On Redmi 14C's Bifrost v7 path (`PAN_ARCH == 7`), it returns `BASE_JD_DEP_TYPE_ORDER` for cached queue-tail dependencies. The V/T-to-fragment edge inside the same batch is explicitly submitted as `BASE_JD_DEP_TYPE_DATA`; that immediate edge is distinct from the persistent queue-tail path.
+
+Consequently, for the stale persistent queue-cache IDs under the current Redmi v7 build, a reused ID resolving to an unrelated active atom is expected to add an unintended ORDER wait/serialization, rather than propagate that unrelated atom's GPU error through DATA semantics. It can still damage latency, throughput, and queue progress. This narrows the likely failure mode but does not make stale IDs safe. The same kernel ABI hazard remains, and the explicit DATA edge still requires its own live-owner guarantee until the dependent fragment submission has been accepted.
