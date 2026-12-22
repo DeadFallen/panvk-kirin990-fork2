@@ -527,3 +527,18 @@ A second pass over the exact pinned base patch (blob SHA `9f9523e1683adefe14c675
 - inject transport failure and timeout, then complete the original atom; verify no resubmit and no double release.
 
 **Disposition:** these are static findings against the pinned patch, not Redmi runtime reproductions. Do not patch the event or sync implementation in isolation. First define the central owned-handle API and inventory every producer, copy, move, wait, reset, replacement, and destroy path.
+
+
+### 2026-12-22 — kbase CPU sync imported sync_file payload lifetime
+
+The same source-level audit of `kbase_cpu_sync` found a separate resource-lifetime defect, independent of atom ownership.
+
+38. **Imported sync_file waiter leaks after successful CPU wait.** `kbase_cpu_sync_import_sync_file()` duplicates the incoming fd, allocates `kbase_sync_file_waiter`, and installs it as `pending_data` with `kbase_sync_file_wait_func`. On successful `kbase_cpu_sync_wait_one()`, the generic PENDING path clears `pending_data` and `pending_wait` but does not call `kbase_sync_file_waiter_free()`. The waiter allocation and duplicated fd are then unreachable by `kbase_cpu_sync_finish()`, which only frees a waiter still discoverable through `pending_wait == kbase_sync_file_wait_func`.
+39. **Host signal/reset can also orphan an imported fd.** `kbase_cpu_sync_signal()` and `kbase_cpu_sync_reset()` set `pending_data = NULL` and `pending_wait = NULL` without first freeing a sync-file waiter. Once those pointers are cleared, the finish callback cannot recover the allocation or close its duplicated fd.
+40. **Payload replacement currently has an inconsistent partial cleanup.** `kbase_cpu_sync_import_sync_file()` explicitly calls `kbase_sync_file_waiter_free()` before installing a new imported file, but generic `panvk_kbase_sync_set_pending()` replacement does not. This makes cleanup depend on which producer replaces the payload, rather than on one centralized ownership rule.
+
+**Required correction:** make pending payloads tagged owned objects with one destructor/retire path. Successful wait, host signal, reset, replacement, move, and finish must each either transfer ownership or destroy the previous payload exactly once. The sync-file wait callback must not lose the waiter pointer before its fd is closed. Keep atom references and external fd/object lifetime in the same explicit payload ownership framework, but do not conflate their release operations.
+
+**Focused tests:** import a sync_file then (a) wait successfully, (b) host-signal, (c) reset, (d) replace with another sync_file, and (e) destroy without waiting. Verify each duplicated fd is closed exactly once and the waiter allocation is freed exactly once. Include failed wait and timeout paths to verify the payload remains available when it must remain pending.
+
+**Disposition:** static source finding only; no runtime fd-leak test or device validation has been run.
