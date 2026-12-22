@@ -500,3 +500,30 @@ A line-level re-read of the pinned base patch `patches/base/zenithblue-jm-v7-ser
 - reset/destroy an event while its atom is pending and verify the atom remains alive only for its other owners.
 
 **Disposition:** this is a source-level finding against the pinned patch, not a Redmi runtime reproduction. It strengthens the requirement that wait/status observation and reference release be separate operations. Do not patch only the VkEvent caller: the API contract must be corrected centrally so sync payloads, fences, queue waits, and debug waits cannot accidentally consume another owner's reference.
+
+
+### 2026-12-22 — JM VkEvent ownership and binary CPU-sync payload aliasing
+
+A second pass over the exact pinned base patch (blob SHA `9f9523e1683adefe14c67555be7095cc83a4d6fd`) refines the previous event finding and identifies a separate fan-out bug in the kbase CPU sync implementation.
+
+34. **VkEvent owns an atom reference only by convention, but reset/set/destroy discard the ID without releasing it.** JM `panvk_apply_event_ops()` stores the submitted atom in `event->signal_atom`. `GetEventStatus()` calls the consuming `kbase_kmod_wait_atom()`; on success it marks the event signaled and clears the ID. On a completed GPU error, wait returns false after decrementing the atom slot's waiter count, while the event keeps the stale ID. Separately, `SetEvent()` and `ResetEvent()` overwrite the event state and set `signal_atom = 0` without calling `kbase_kmod_atom_release()`; `DestroyEvent()` frees the event object without releasing a still-pending signal atom. Therefore the event lifecycle has both premature reference consumption/stale-ID behavior on error and lost waiter references when reset, manually signaled, or destroyed before completion.
+35. **One atom reference is copied into multiple independent binary sync payloads.** Queue submission publishes the same `targets[]` atom IDs to `queue->sync` and every signal semaphore via `panvk_kbase_sync_set_pending()`. That setter copies the numeric target array; it does not retain atom references. The `kbase_cpu_sync_move()` path transfers one payload (which is correct as a move), but there is no corresponding retain for fan-out to multiple semaphores. Each payload's `kbase_cpu_sync_wait_one()` invokes `panvk_jm_kbase_wait_atoms()`, which calls the consuming `kbase_kmod_wait_atom()` for each target. The first independent sync wait can therefore consume the only waiter reference; later sync objects still contain the same 8-bit ID and may observe a missing slot or a recycled atom. This is a concrete aliasing defect in the current fan-out design.
+36. **CPU sync reset and replacement silently discard payload state.** `kbase_cpu_sync_reset()` clears `pending_data`, `pending_wait`, `targets[]`, and `target_addrs[]` without any atom release. `panvk_kbase_sync_set_pending()` replaces an existing payload after asserting only that no wait is currently in progress; it does not retire or release the old payload. The current payload may be safely replaceable only if it is already terminal and its owned references have been retired, or if ownership was transferred elsewhere. That invariant is not represented or checked.
+37. **The CPU sync state machine has a concurrency window that needs separate treatment.** `kbase_cpu_sync_wait_one()` copies the callback, data, and targets under the mutex, changes state to WAITING, drops the mutex, and calls the wait callback. Reset and set_pending assert that state is not WAITING, while move also asserts neither side is WAITING. This protects the in-flight callback from payload replacement, but it does not solve ownership across copied payloads, terminal failure, or destruction. Any redesign must preserve this exclusion while making reference ownership explicit.
+
+**Corrected ownership model required before implementation:**
+- Each atom submission returns one explicit owned reference/handle. Queue history, each independently waitable semaphore payload, each event, imported dependency holder, and deferred-batch holder must either acquire their own reference or receive an explicit ownership transfer.
+- A wait/status operation must be non-consuming. It returns a typed observation (pending, completed-success, completed-GPU-error, timeout, transport/context failure, invalid/stale handle). A separate release operation consumes exactly one owned reference.
+- Reset, replacement, move, signal, and destroy must have explicit transfer/release semantics. A move transfers ownership; a copy/fan-out must retain; clearing a payload must release. No callback may silently consume references owned by another sync object.
+- The raw 8-bit atom ID remains an internal kernel identifier. Userspace handles need a generation/lifetime token, and the slot cannot be reused while any userspace owner or kernel dependency still relies on that ID.
+- `kbase_reclaim_completed()` must not bypass live ownership. Before changing it, every allocation, submit-failure, queue-target eviction, event, semaphore, queue teardown, imported dependency, and deferred-batch path must be accounted for.
+
+**Focused tests added to the acceptance criteria:**
+- one submission fans out to queue completion plus 2+ signal semaphores; wait them in every order and repeatedly;
+- reset/re-arm a semaphore after pending, successful, failed, and timeout observations;
+- move a pending sync and prove exactly one reference transfers;
+- destroy/reset/set a VkEvent while pending; verify the atom remains alive only for other owners;
+- complete an event with GPU error, poll repeatedly, force ID reuse, and prove no stale event follows the new atom;
+- inject transport failure and timeout, then complete the original atom; verify no resubmit and no double release.
+
+**Disposition:** these are static findings against the pinned patch, not Redmi runtime reproductions. Do not patch the event or sync implementation in isolation. First define the central owned-handle API and inventory every producer, copy, move, wait, reset, replacement, and destroy path.
