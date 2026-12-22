@@ -25,11 +25,11 @@ the app already set.
 | `PANVK_JM_SUBMIT_BATCH=1` | opt in to WIP per-`vkQueueSubmit` atom batching from patch 0079 (off by default on G52) |
 | `PANVK_KBASE_NONBLOCK=1` | opt in to patch 0079's nonblocking Kbase event reads (off by default on G52) |
 | `heap_memory_percent=0.42` | report a smaller device heap, so DXVK keeps less memory (NieR: 0.42; at 0.35 it can't load the next area) |
-| `BIFROST_CSEL_FUSE=1` / `BIFROST_HOIST=1` | opt in to G76-measured CSEL fusion / vertex storage-load hoisting (off by default in the Redmi G52 build); `BIFROST_NO_CSEL_FUSE=1` / `BIFROST_NO_HOIST=1` force them off |
+| `BIFROST_CSEL_FUSE=1` / `BIFROST_HOIST=1` | opt in to G76-measured CSEL fusion / vertex storage-load hoisting (off by default in the Redmi G52 build); only literal `1` enables them, while `BIFROST_NO_CSEL_FUSE=1` / `BIFROST_NO_HOIST=1` force them off |
 | `PANVK_V7_IDVS=0` / `PANVK_V7_BATCH_MINMAX=0` / `PANVK_V7_HOIST=0` | A/B: no IDVS / one helper job per draw / helpers in place |
 | `PANVK_V7_SSBO_VEC=1` | opt in to the 16-byte bounded SSBO load vectorizer (off by default in the Redmi G52 target build pending device correctness validation) |
 | `PANVK_V7_NO_SSBO_VEC=1` | force off SSBO load vectorization |
-| `PANVK_V7_BRANCHLESS_SSBO=1` | opt in to branchless bounded SSBO loads (off by default in the Redmi G52 build); `PANVK_V7_BRANCHY_SSBO=1` forces the guarded branch-based path |
+| `PANVK_V7_BRANCHLESS_SSBO=1` | opt in to branchless bounded SSBO loads (off by default in the Redmi G52 build); only literal `1` enables it, while `PANVK_V7_BRANCHY_SSBO=1` forces the guarded branch-based path |
 | `PANVK_SSBO_VEC_LOG=1` | log per shader how many storage-buffer loads were merged |
 | `BIFROST_MESA_DEBUG=shaders` + `PANVK_STDERR_FILE=/sdcard/Download/x.txt` | dump compiled shaders from a Winlator game (in ARMSX2 use a path in its `files/` directory; add `MESA_SHADER_CACHE_DISABLE=true`) |
 
