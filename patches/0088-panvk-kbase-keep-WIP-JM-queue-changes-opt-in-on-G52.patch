@@ -55,7 +55,7 @@ index 93187ac7318..00000000000 100644
 diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
 --- a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
 +++ b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
-@@ -974,6 +974,11 @@
+@@ -973,6 +973,11 @@
        static int newest_only = -1;
 -      if (newest_only < 0) {
 +      int newest_enabled = __atomic_load_n(&newest_only, __ATOMIC_ACQUIRE);
