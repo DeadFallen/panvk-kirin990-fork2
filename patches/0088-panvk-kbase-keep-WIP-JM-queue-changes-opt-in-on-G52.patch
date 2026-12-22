@@ -18,10 +18,6 @@ Only the literal value 1 enables each experiment; unset and other values
 keep the conservative path.
 
 ---
- src/panfrost/lib/kmod/kbase_kmod.c          |  7 ++++++-
- src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c | 11 ++++++++---
- 2 files changed, 14 insertions(+), 4 deletions(-)
-
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 index 93187ac7318..00000000000 100644
 --- a/src/panfrost/lib/kmod/kbase_kmod.c
@@ -54,7 +50,6 @@ index 93187ac7318..00000000000 100644
 
 diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
 --- a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
-+++ b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
 +++ b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
 @@ -973,6 +973,11 @@
        static int newest_only = -1;
@@ -92,7 +87,6 @@ diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_km
 
 diff --git a/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
 --- a/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
-+++ b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
 +++ b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
 @@ -126,6 +126,10 @@
     static int reuse_on = -1;
