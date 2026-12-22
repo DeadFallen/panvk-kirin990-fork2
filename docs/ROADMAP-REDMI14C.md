@@ -412,3 +412,42 @@ The ownership audit was extended through `kbase_cpu_sync` and the binary-sync li
 **Required ownership model before changing reclaim logic:** every atom reference held by a queue field, sync payload, event, imported dependency, or deferred batch must have an explicit owner and exactly one release/transfer path. Publishing a target array into a new independent sync payload must retain each referenced atom; replacing/resetting/signaling/destroying a payload must release its refs; moving a payload must transfer ownership without double-release; and target-array compaction must release only the references actually removed. The initial reference created by `kbase_atom_alloc_try()` must have a single documented first owner. Generation validation must accompany the retained reference so stale numeric IDs cannot bind to a reused slot.
 
 **Implementation consequence:** do not simply add a waiter check to `kbase_reclaim_completed()` yet. That would expose currently unbalanced payload references and can exhaust the 255-ID pool. First add explicit retain/release semantics and test fan-out (queue sync + multiple signal semaphores), reset/re-arm, move, destroy-before-completion, multiple waiters, and queue target replacement. No code change or build was made in this audit step.
+
+
+### 2026-12-22 — JM queue-cache and VkEvent atom owners
+
+The atom ownership ledger was extended to the persistent queue fields and host-side Vulkan events. This section distinguishes an observed userspace reference from a numeric ID merely cached for later dependency submission; it does not assume that the kernel accepts stale IDs safely.
+
+#### Additional owners and lifetime gaps
+
+20. **Queue dependency cache.** `panvk_gpu_queue` persists `last_submitted_atom`, `last_frag_atom`, `in_dep`, `last_any_atom`, `half_frag_atom[2]`, and `last_vtc_atom`. These values are read as future `pre_dep` IDs, not just diagnostics. The queue structure has no per-field retain/release operation or generation token. Replacing a field with a newer atom also does not release the previous ID, except the separate bounded `targets[]` array has one explicit release when its last entry is replaced. Queue destruction waits on `queue->sync` for up to two seconds, then destroys the sync and frees the queue; it does not walk and release the cached dependency IDs.
+21. **Queue sync and signal semaphores share one target list.** At the end of each submit, the same `targets[]` is copied into `queue->sync` and independently into every signal semaphore. The sync wait callback calls `kbase_kmod_wait_atom()` for each nonzero target. A normal submitted atom starts with `waiters = 1`, not one reference per copied sync payload. The first successful wait can consume that sole waiter and free the slot; later payload waits then fall back to the unversioned per-ID completion cache. This is not fan-out ownership.
+22. **Queue sync itself does not own the queue cache.** `vkQueueWaitIdle` and queue destruction wait through `queue->sync`, which consumes target waiters. The queue's `last_*` fields remain populated and are subsequently used as dependencies. Thus a completed/waited target may still be referenced by queue fields after its tracked slot has been reclaimed. Whether a completed-ID dependency is harmless depends on exact kernel behavior when the numeric ID is no longer live or has been reused; that behavior must be verified before relying on it.
+23. **Dependency-only V/T atoms are explicitly allocated with zero waiters.** In the warmed-up V/T+fragment path, `kbase_kmod_job_submit_dep(..., no_waiter=true)` is used. On event completion, `kbase_atom_process_event_locked()` immediately clears the slot because `waiters == 0`. The queue nevertheless stores that returned ID in `last_vtc_atom` and may use it in a later overlapping V/T submit as `pre_dep`. This is a particularly direct stale-ID path if the atom has completed and the numeric ID has been recycled.
+24. **VkEvent stores an atom ID without a matching owner reference.** `panvk_apply_event_ops()` writes the submitted atom to `event->signal_atom`. `GetEventStatus` calls a zero-timeout `kbase_kmod_wait_atom()`; only a successful completion clears the field, and that wait consumes the atom's waiter. `SetEvent`, `ResetEvent`, and `DestroyEvent` overwrite or discard `signal_atom` without releasing its outstanding waiter. Repeated set/reset/destroy before completion can therefore strand the single waiter and retain atom slots until the unconditional reclaim path intervenes. If reclaim is repaired to respect waiters, these missing event releases become a pool-exhaustion risk.
+25. **Event atom and queue atom may be the same ID.** The event's `signal_atom` is assigned from the same `last_atom` already stored in queue state and exported in sync targets. These are separate logical owners, but there is only one initial waiter. A future retain/release model must count both owners or use a shared ref-counted atom handle; merely releasing on event reset could otherwise consume the queue/sync owner's only reference.
+
+#### Ownership ledger (current implementation)
+
+| Holder | How it receives ID | Current lifetime behavior | Required action |
+|---|---|---|---|
+| Initial submitted atom | `kbase_atom_alloc_try(no_waiter=false)` | Starts with one waiter | Define initial owner explicitly |
+| Dependency-only V/T atom | `no_waiter=true` | Zero waiters; slot clears on completion | Retain while any queue/dependency cache uses it |
+| Queue dependency fields | Assignments after submit/import | Persist across submits; overwritten without balanced release | Retain/release on field replacement and queue teardown |
+| `queue->sync` | Copies `targets[]` | Wait consumes shared single waiter | Own independent refs for every target |
+| Each signal semaphore | Copies same `targets[]` | Independent payload, no additional ref | Own independent refs for every target |
+| `VkEvent.signal_atom` | `panvk_apply_event_ops()` | GetStatus consumes on success; Set/Reset/Destroy drop without release | Retain on assignment, release on replacement/reset/destroy |
+| Imported semaphore dependency | `panvk_kbase_sync_peek()` returns target IDs | May become `queue->in_dep`; no distinct retain visible | Transfer or retain explicitly; release after dependency no longer needed |
+| Deferred batch | Stores `kbase_atom_slot *` and numeric IDs | Flush failure zeros slot IDs after IDs may have escaped to queue state | Keep failure sticky and retire escaped IDs safely |
+| Event completion cache | `atom_failed[]`, `last_done_*[]` by 8-bit ID | Replaced on ID reuse; not a lifetime owner | Never use as substitute for a retained reference/generation |
+
+#### Required verification before implementation
+
+- Inspect the exact matching kernel JM dependency resolution path for dependencies that name an already-completed atom, a freed atom ID, and an ID reused for a different job. The userspace patch alone cannot prove these cases safe.
+- Trace every queue field assignment and every sync import/peek path through replacement, reset, queue teardown, and error cleanup. A retained reference must transfer when a queue field moves into a signal payload, not be silently duplicated or dropped.
+- Decide whether queue dependency fields can be reduced to a single explicitly owned tail atom plus separately owned per-heap dependencies. Do not retain all historical IDs indefinitely.
+- Define semantics for `no_waiter`: it may mean "no CPU waiter" but cannot mean "no lifetime owner" while another queued job or queue cache still references the atom.
+- Make event set/reset/destroy release or transfer any outstanding event-owned atom reference.
+- Add deterministic tests for queue wait-idle followed by another submit, multiple signal semaphores on one submit, event reset/destroy before completion, no-waiter V/T completion followed by overlap, atom-ID wrap/reuse, and queue teardown with in-flight jobs.
+
+**Disposition:** the ownership inventory now covers atom slots, deferred submissions, queue dependency caches, queue/signal sync payloads, imported dependencies, and Vulkan events. The current model is internally inconsistent: it mixes numeric dependency IDs, waiter counts, and copied payloads without a single ownership transfer contract. Do not patch only the reclaim condition or increment `waiters` at sync publication in isolation; first settle kernel dependency semantics and then implement one balanced reference model. No source code was changed, and no build/CI/runtime test was run.
