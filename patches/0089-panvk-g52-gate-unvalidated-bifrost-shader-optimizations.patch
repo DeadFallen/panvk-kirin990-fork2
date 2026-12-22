@@ -41,11 +41,7 @@ index 971744df38a..00000000000 100644
        nir_alu_instr *cmp = nir_src_as_alu(instr->src[0].src);
 -      if (sz == 32 && comps == 1 && cmp && !getenv("BIFROST_NO_CSEL_FUSE") &&
 +      if (sz == 32 && comps == 1 && cmp && csel_fuse &&
-diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
-index 971744df38a..00000000000 100644
---- a/src/panfrost/compiler/bifrost/bifrost_compile.c
-+++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
-@@ -4517,1 +4517,5 @@ bi_compile_variant_nir(nir_shader *nir,
+@@ -4517,1 +4520,5 @@ bi_compile_variant_nir(nir_shader *nir,
 -   if (nir->info.stage == MESA_SHADER_VERTEX && !getenv("BIFROST_NO_HOIST"))
 +   const char *hoist_env = getenv("BIFROST_HOIST");
 +   const char *no_hoist_env = getenv("BIFROST_NO_HOIST");
