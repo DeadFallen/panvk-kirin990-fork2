@@ -73,7 +73,7 @@ diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/j
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 --- a/src/panfrost/lib/kmod/kbase_kmod.c
 +++ b/src/panfrost/lib/kmod/kbase_kmod.c
-@@ -3542,6 +3542,10 @@
+@@ -3542,6 +3542,11 @@
     static int ev_batch = -1;
 -   if (ev_batch < 0) {
 +   int batch_enabled = __atomic_load_n(&ev_batch, __ATOMIC_ACQUIRE);
