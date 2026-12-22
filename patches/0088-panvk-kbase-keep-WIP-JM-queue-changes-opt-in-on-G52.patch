@@ -73,7 +73,7 @@ diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/j
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 --- a/src/panfrost/lib/kmod/kbase_kmod.c
 +++ b/src/panfrost/lib/kmod/kbase_kmod.c
-@@ -3542,6 +3542,11 @@
+@@ -3540,6 +3540,11 @@
     static int ev_batch = -1;
 -   if (ev_batch < 0) {
 +   int batch_enabled = __atomic_load_n(&ev_batch, __ATOMIC_ACQUIRE);
@@ -92,7 +92,7 @@ diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_km
 diff --git a/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
 --- a/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
 +++ b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
-@@ -119,6 +119,10 @@
+@@ -126,6 +126,10 @@
     static int reuse_on = -1;
 -   if (reuse_on < 0) {
 +   int reuse_enabled = __atomic_load_n(&reuse_on, __ATOMIC_ACQUIRE);
