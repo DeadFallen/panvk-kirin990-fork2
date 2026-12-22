@@ -18,8 +18,9 @@ Only the literal value 1 enables each experiment; unset and other values
 keep the conservative path.
 
 ---
- src/panfrost/lib/kmod/kbase_kmod.c | 4 ++--
- 1 file changed, 2 insertions(+), 2 deletions(-)
+ src/panfrost/lib/kmod/kbase_kmod.c          |  7 ++++++-
+ src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c | 10 +++++++---
+ 2 files changed, 13 insertions(+), 4 deletions(-)
 
 diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
 index 93187ac7318..00000000000 100644
@@ -51,7 +52,10 @@ index 93187ac7318..00000000000 100644
 +   if (!enabled || kd->is_csf || kd->atom_stride > KBASE_DEFER_STRIDE_MAX)
        return;
 
-@@ -1000,6 +1000,10 @@
+diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
+--- a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
++++ b/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c
+@@ -974,6 +974,10 @@
        static int newest_only = -1;
 -      if (newest_only < 0) {
 +      int newest_enabled = __atomic_load_n(&newest_only, __ATOMIC_ACQUIRE);
@@ -65,4 +69,3 @@ index 93187ac7318..00000000000 100644
 +         newest_enabled = __atomic_load_n(&newest_only, __ATOMIC_ACQUIRE);
        }
 -      bool all_ours = newest_only && n_in > 1;
-+      bool all_ours = newest_enabled && n_in > 1;
