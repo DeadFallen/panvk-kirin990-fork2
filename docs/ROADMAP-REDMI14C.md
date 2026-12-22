@@ -451,3 +451,25 @@ The atom ownership ledger was extended to the persistent queue fields and host-s
 - Add deterministic tests for queue wait-idle followed by another submit, multiple signal semaphores on one submit, event reset/destroy before completion, no-waiter V/T completion followed by overlap, atom-ID wrap/reuse, and queue teardown with in-flight jobs.
 
 **Disposition:** the ownership inventory now covers atom slots, deferred submissions, queue dependency caches, queue/signal sync payloads, imported dependencies, and Vulkan events. The current model is internally inconsistent: it mixes numeric dependency IDs, waiter counts, and copied payloads without a single ownership transfer contract. Do not patch only the reclaim condition or increment `waiters` at sync publication in isolation; first settle kernel dependency semantics and then implement one balanced reference model. No source code was changed, and no build/CI/runtime test was run.
+
+
+### 2026-12-22 — MediaTek r49p1 kernel-side JM dependency resolution
+
+Read-only cross-check against the MediaTek r49p1 source tree previously used for the UAPI audit:
+`osquera/android_kernel_unihertz_jellystar-mediatek_modules`, branch `lineage-24.0`, DDK path `gpu/gpu_mali/mali_avalon/a16w_jm/drivers/gpu/arm/midgard/`. This is a strong UAPI/DDK match (UAPI 11.46 / r49p1), but it is not byte-for-byte proof of the currently loaded Redmi 14C module.
+
+26. **The kernel dependency ABI has no generation field.** The matching UAPI defines `base_atom_id` as `__u8`, and `struct base_dependency` contains only `atom_id` and `dependency_type`. The submitted atom also carries an 8-bit `atom_number`. There is no generation, sequence token, or context cookie in `pre_dep`.
+27. **Kernel resolution indexes the current context atom table by that numeric ID.** In `jd_submit_atom()`, the kernel obtains `dep_atom = &jctx->atoms[dep_atom_number]`. If that entry is UNUSED or COMPLETED with DONE, the dependency is treated as already satisfied and is not recorded. If the entry is active, the new atom is linked to that current atom's dependency list. Therefore:
+    - a stale ID whose slot is still unused/completed-success is effectively ignored;
+    - a stale ID whose slot has since been reused for a different active job attaches to that unrelated job.
+    This confirms the ABA hazard for cached userspace IDs. It is not merely a userspace completion-cache ambiguity.
+28. **ORDER and DATA differ on completed errors.** For an already completed failed atom, ORDER may be treated as satisfied for the documented event-code condition, while DATA propagates the dependency's error into the new atom. For an active atom, both types attach a dependency; completion resolution propagates failure for non-ORDER dependencies. A stale ID reused by a different active job can therefore cause either unintended serialization (ORDER) or an unrelated job failure (DATA).
+29. **Kernel comments explicitly say a non-existent dependency does not block early submission.** `is_dep_valid(NULL)` returns true. The main submission path likewise treats an UNUSED/COMPLETED-DONE entry as satisfied. This is consistent with the observed behavior above and means userspace must not rely on an old ID continuing to represent the completed work after the kernel slot is reusable.
+30. **Implication for the ownership fix.** The correct invariant is stronger than "do not reclaim while CPU waiters exist": do not recycle an 8-bit atom ID while any future `pre_dep` can still be submitted with that ID. Queue tail fields and `no_waiter` dependency-only atoms are therefore real lifetime owners even though they are not CPU waiters. The lifetime must extend until the last dependent submission has been accepted by the kernel, or the queue must replace/clear its cached tail before the numeric ID can be reused. Sync/event payloads additionally retain their own references until consumed or discarded.
+
+Sources inspected:
+- MediaTek `mali_base_jm_kernel.h` (UAPI blob `c257dd336befd0355d72f38b2bcad1952ffbf060`): 8-bit atom/dependency layout.
+- MediaTek `mali_kbase_jd.c` (blob `8cf1df3dd04350dff63da0e86235cce8bd5addb8`): `is_dep_valid()`, `jd_submit_atom()`, `jd_resolve_dep()`, and `kbase_jd_done_nolock()`.
+- MediaTek `mali_kbase_jm.c` (blob `cac12df225a0e86724ad366b521761a39e100d49`): scheduler return/requeue path for STOPPED and REMOVED_FROM_NEXT.
+
+**Confidence boundary:** this source-level behavior is established for the inspected r49p1 tree. Before treating it as definitive for the Redmi 14C runtime, confirm the shipped module's exact DDK revision/build identity if a read-only system interface exposes it. No root, module replacement, or device modification is required or proposed. No source code was changed; no build/CI/device test was run.
