@@ -20,38 +20,46 @@ Make all three optimizations explicit opt-ins:
 The existing BIFROST_NO_* and PANVK_V7_BRANCHY_SSBO=1 switches remain
 force-off overrides. Boolean opt-ins and overrides are enabled only by
 the literal value "1"; setting a variable to "0" must not activate it.
+The Bifrost compiler switches are cached once per process, avoiding
+repeated environment lookups in shader-compilation hot paths.
 
 This favors a conservative correctness baseline; the optimizations can
 be re-enabled independently after validation.
 
 ---
- src/panfrost/compiler/bifrost/bifrost_compile.c | 12 ++++++++++--
+ src/panfrost/compiler/bifrost/bifrost_compile.c | 18 +++++++++++++++++--
  src/panfrost/vulkan/panvk_vX_shader.c           |  5 +++--
- 2 files changed, 13 insertions(+), 4 deletions(-)
+ 2 files changed, 19 insertions(+), 4 deletions(-)
 
 diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
 index 971744df38a..00000000000 100644
 --- a/src/panfrost/compiler/bifrost/bifrost_compile.c
 +++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
-@@ -2970,4 +2970,8 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
-+      const char *csel_env = getenv("BIFROST_CSEL_FUSE");
-+      const char *no_csel_env = getenv("BIFROST_NO_CSEL_FUSE");
-+      const bool csel_fuse = csel_env && csel_env[0] == '1' &&
-+                             !(no_csel_env && no_csel_env[0] == '1');
+@@ -2970,4 +2970,11 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
++      static int csel_fuse = -1;
++      if (csel_fuse < 0) {
++         const char *csel_env = getenv("BIFROST_CSEL_FUSE");
++         const char *no_csel_env = getenv("BIFROST_NO_CSEL_FUSE");
++         csel_fuse = csel_env && csel_env[0] == '1' &&
++                     !(no_csel_env && no_csel_env[0] == '1');
++      }
        nir_alu_instr *cmp = nir_src_as_alu(instr->src[0].src);
 -      if (sz == 32 && comps == 1 && cmp && !getenv("BIFROST_NO_CSEL_FUSE") &&
 +      if (sz == 32 && comps == 1 && cmp && csel_fuse &&
            nir_src_bit_size(cmp->src[0].src) == 32) {
            nir_alu_type T = nir_type_invalid;
-@@ -4514,7 +4518,11 @@ bi_compile_variant_nir(nir_shader *nir,
+@@ -4514,7 +4521,14 @@ bi_compile_variant_nir(nir_shader *nir,
        }
     }
  
 -   if (nir->info.stage == MESA_SHADER_VERTEX && !getenv("BIFROST_NO_HOIST"))
-+   const char *hoist_env = getenv("BIFROST_HOIST");
-+   const char *no_hoist_env = getenv("BIFROST_NO_HOIST");
-+   const bool hoist_vs_loads = hoist_env && hoist_env[0] == '1' &&
-+                               !(no_hoist_env && no_hoist_env[0] == '1');
++   static int hoist_vs_loads = -1;
++   if (hoist_vs_loads < 0) {
++      const char *hoist_env = getenv("BIFROST_HOIST");
++      const char *no_hoist_env = getenv("BIFROST_NO_HOIST");
++      hoist_vs_loads = hoist_env && hoist_env[0] == '1' &&
++                       !(no_hoist_env && no_hoist_env[0] == '1');
++   }
 +   if (nir->info.stage == MESA_SHADER_VERTEX && hoist_vs_loads)
        NIR_PASS(_, nir, bi_hoist_vs_loads);
  
