@@ -16,7 +16,7 @@ else
 fi
 DEPS="$WORK/zenithblue/work/android-deps"
 if [ ! -f "$DEPS/lib/pkgconfig/libdrm.pc" ]; then
-  echo "Building Android libdrm dependency (Meson/Ninja output is logged by the pinned build script)"
+  echo "Building Android libdrm dependency; detailed log: $WORK/zenithblue/build/libdrm-android.log"
   ANDROID_NDK_ROOT="$NDK" sh "$WORK/zenithblue/scripts/build-android-deps.sh" --api 29 --out "$DEPS"
 else
   echo "Reusing Android dependencies"
