@@ -27,9 +27,9 @@ This favors a conservative correctness baseline; the optimizations can
 be re-enabled independently after validation.
 
 ---
- src/panfrost/compiler/bifrost/bifrost_compile.c | 18 +++++++++++++++++-
- src/panfrost/vulkan/panvk_vX_shader.c           | 18 ++++++++++------
- 2 files changed, 29 insertions(+), 8 deletions(-)
+ src/panfrost/compiler/bifrost/bifrost_compile.c | 16 ++++++++++++++--
+ src/panfrost/vulkan/panvk_vX_shader.c           | 29 ++++++++++++++++++-----------
+ 2 files changed, 32 insertions(+), 13 deletions(-)
 
 diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
 index 971744df38a..00000000000 100644
