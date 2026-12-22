@@ -480,3 +480,23 @@ Sources inspected:
 The pinned PanVK queue helper `dep_type()` only consults the current-submit bitset under `#if PAN_ARCH == 9`. On Redmi 14C's Bifrost v7 path (`PAN_ARCH == 7`), it returns `BASE_JD_DEP_TYPE_ORDER` for cached queue-tail dependencies. The V/T-to-fragment edge inside the same batch is explicitly submitted as `BASE_JD_DEP_TYPE_DATA`; that immediate edge is distinct from the persistent queue-tail path.
 
 Consequently, for the stale persistent queue-cache IDs under the current Redmi v7 build, a reused ID resolving to an unrelated active atom is expected to add an unintended ORDER wait/serialization, rather than propagate that unrelated atom's GPU error through DATA semantics. It can still damage latency, throughput, and queue progress. This narrows the likely failure mode but does not make stale IDs safe. The same kernel ABI hazard remains, and the explicit DATA edge still requires its own live-owner guarantee until the dependent fragment submission has been accepted.
+
+
+### 2026-12-22 — JM wait consumption on failed events and VkEvent stale IDs
+
+A line-level re-read of the pinned base patch `patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch` (blob SHA `9f9523e1683adefe14c67555be7095cc83a4d6fd`) exposed a more specific failure mode in the event path.
+
+31. **A completed GPU-error wait consumes the only waiter reference even though it returns false.** In `kbase_wait_atom()`, once the tracked slot is completed, the code computes `ok = !s->errored`, decrements `s->waiters` regardless of `ok`, clears `atom_number` when the count reaches zero, and only then returns `ok`. This is a consumption API, not a pure status query. Any caller that interprets false as “still pending” or retains the numeric ID after false can now hold an ID whose slot has already been released.
+32. **JM VkEvent status polling retains a stale ID after a completed GPU error.** `GetEventStatus` polls `event->signal_atom` with a zero-timeout `kbase_kmod_wait_atom()`. It clears `signal_atom` only when the wait returns true. If the atom completed with a GPU error, the wait returns false but has already consumed the event's sole waiter and may clear the slot. The event remains RESET with the old numeric ID. After that ID is reused, a later status poll can observe the new atom's state through the same 8-bit ID and incorrectly associate it with the old event. This is a concrete ABA path in the pinned userspace code, not just a theoretical risk from queue caches.
+33. **Transport failure and completed GPU error are indistinguishable to this caller.** The same boolean false is returned for a completed non-DONE event, an event-reader failure before completion is observed, timeout, invalid ID, and a missing/stale slot without a usable completion-cache entry. These cases have different ownership consequences: completed GPU error currently consumes the waiter; transport failure and timeout do not. A caller cannot safely decide whether to retain, release, retry, or latch the event state from the boolean alone.
+
+**Required event contract:** replace the boolean result with a typed outcome and make ownership explicit. A nonblocking status query must not consume the event's owned reference. On a completed success or error, the event should latch the terminal result and release its reference exactly once; on timeout/pending or transport failure it must retain the reference and ID. Reset/destroy must release an outstanding event reference without waiting. Repeated status queries after a terminal error must return the latched error/reset state and must never consult a recycled atom number.
+
+**Focused tests required before implementation is accepted:**
+- complete an event atom successfully, poll status repeatedly, then reset/destroy;
+- complete an event atom with each representative non-DONE event, poll repeatedly, force atom-ID wrap/reuse, and verify the old event never follows the new atom;
+- inject event-reader failure before completion and verify the event retains its reference and does not trigger a retry;
+- timeout a status poll, then complete the atom and verify exactly one terminal transition and one release;
+- reset/destroy an event while its atom is pending and verify the atom remains alive only for its other owners.
+
+**Disposition:** this is a source-level finding against the pinned patch, not a Redmi runtime reproduction. It strengthens the requirement that wait/status observation and reference release be separate operations. Do not patch only the VkEvent caller: the API contract must be corrected centrally so sync payloads, fences, queue waits, and debug waits cannot accidentally consume another owner's reference.
