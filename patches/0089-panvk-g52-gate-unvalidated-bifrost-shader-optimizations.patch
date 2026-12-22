@@ -35,7 +35,7 @@ diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/comp
 index 971744df38a..00000000000 100644
 --- a/src/panfrost/compiler/bifrost/bifrost_compile.c
 +++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
-@@ -2968,1 +2968,14 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
+@@ -2968,2 +2968,14 @@ bi_emit_alu(bi_builder *b, nir_alu_instr *instr)
 -      if (sz == 32 && comps == 1 && cmp && !getenv("BIFROST_NO_CSEL_FUSE") &&
 +      static int csel_fuse = -1;
 +      int csel_enabled = __atomic_load_n(&csel_fuse, __ATOMIC_ACQUIRE);
@@ -50,9 +50,9 @@ index 971744df38a..00000000000 100644
 +         csel_enabled = __atomic_load_n(&csel_fuse, __ATOMIC_ACQUIRE);
 +      }
 +      if (sz == 32 && comps == 1 && cmp && csel_enabled &&
-+          nir_src_bit_size(cmp->src[0].src) == 32)
+           nir_src_bit_size(cmp->src[0].src) == 32)
 
-@@ -4514,1 +4521,14 @@ bi_compile_variant_nir(nir_shader *nir,
+@@ -4514,2 +4521,14 @@ bi_compile_variant_nir(nir_shader *nir,
 -   if (nir->info.stage == MESA_SHADER_VERTEX && !getenv("BIFROST_NO_HOIST"))
 +   static int hoist_vs_loads = -1;
 +   int hoist_enabled = __atomic_load_n(&hoist_vs_loads, __ATOMIC_ACQUIRE);
@@ -67,7 +67,7 @@ index 971744df38a..00000000000 100644
 +      hoist_enabled = __atomic_load_n(&hoist_vs_loads, __ATOMIC_ACQUIRE);
 +   }
 +   if (nir->info.stage == MESA_SHADER_VERTEX && hoist_enabled)
-+      NIR_PASS(_, nir, bi_hoist_vs_loads);
+       NIR_PASS(_, nir, bi_hoist_vs_loads);
 
 diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
 index 5e1d49b39bb..00000000000 100644
