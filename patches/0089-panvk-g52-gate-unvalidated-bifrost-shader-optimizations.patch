@@ -68,7 +68,7 @@ diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_v
 index 5e1d49b39bb..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -420,11 +420,20 @@
+@@ -420,0 +420,12 @@
 +static once_flag panvk_v7_branchless_ssbo_once = ONCE_FLAG_INIT;
 +static bool panvk_v7_branchless_ssbo_enabled;
 +
@@ -81,10 +81,16 @@ index 5e1d49b39bb..00000000000 100644
 +      e && e[0] == '1' && !(no && no[0] == '1');
 +}
 +
-+@@ -424,7 +433,8 @@ panvk_v7_branchless_ssbo(void)
+@@ -424,7 +436,2 @@ panvk_v7_branchless_ssbo(void)
+-   static int v = -1;
+-   if (v < 0) {
+-      const char *e = getenv("PANVK_V7_BRANCHLESS_SSBO");
+-      const char *no = getenv("PANVK_V7_BRANCHY_SSBO");
+-      v = e && e[0] == '1' && !(no && no[0] == '1');
+-   }
+-   return v;
 +   call_once(&panvk_v7_branchless_ssbo_once, panvk_v7_branchless_ssbo_init);
 +   return panvk_v7_branchless_ssbo_enabled;
-+ }
-+--
-+2.43.0
-+
+ }
+--
+2.43.0
