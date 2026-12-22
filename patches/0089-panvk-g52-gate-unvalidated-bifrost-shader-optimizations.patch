@@ -62,18 +62,14 @@ diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_v
 index 5e1d49b39bb..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -427,11 +427,18 @@ panvk_v7_branchless_ssbo(void)
+@@ -420,16 +420,24 @@
+ #if PAN_ARCH < 9
+ /* Robust SSBO loads on v6/v7 (64bit_bounded_global): with
+  * has_load_global_bounded, nir_lower_explicit_io emits load_global_bounded
+  * instead of wrapping every load in an if, and panvk_lower_bounded_loads()
+  * turns it into straight-line code. PANVK_V7_BRANCHY_SSBO=1 restores the
+  * if-guarded loads. */
 -static bool
--panvk_v7_branchless_ssbo(void)
--{
--   static int v = -1;
--   if (v < 0) {
--      const char *e = getenv("PANVK_V7_BRANCHLESS_SSBO");
--      const char *no = getenv("PANVK_V7_BRANCHY_SSBO");
--      v = e && e[0] == '1' && !(no && no[0] == '1');
--   }
--   return v;
--}
 +static once_flag panvk_v7_branchless_ssbo_once = ONCE_FLAG_INIT;
 +static bool panvk_v7_branchless_ssbo_enabled;
 +
@@ -87,8 +83,15 @@ index 5e1d49b39bb..00000000000 100644
 +}
 +
 +static bool
-+panvk_v7_branchless_ssbo(void)
-+{
+ panvk_v7_branchless_ssbo(void)
+ {
+-   static int v = -1;
+-   if (v < 0) {
+-      const char *e = getenv("PANVK_V7_BRANCHLESS_SSBO");
+-      const char *no = getenv("PANVK_V7_BRANCHY_SSBO");
+-      v = e && e[0] == '1' && !(no && no[0] == '1');
+-   }
+-   return v;
 +   call_once(&panvk_v7_branchless_ssbo_once, panvk_v7_branchless_ssbo_init);
 +   return panvk_v7_branchless_ssbo_enabled;
 +}
