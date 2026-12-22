@@ -8,6 +8,10 @@ single zip. It started on the Huawei P40 (Kirin 990), hence the name.
 > **Testing build.** An experimental, non-conformant driver. Keep a working driver installed as
 > a fallback.
 
+## Redmi 14C development fork
+
+This branch contains a dedicated experimental target for **Xiaomi Redmi 14C / Mali-G52 MC2**. It is not a validated general-purpose release: rendering correctness and performance are still under investigation. See the [Redmi 14C status](docs/REDMI14C.md) and the [development roadmap](docs/ROADMAP-REDMI14C.md) before installing any test package.
+
 ## Tested GPUs
 
 | Phone | GPU | Android, kernel | kbase uAPI | Tested with 1.3.0 | Status |
@@ -17,7 +21,7 @@ single zip. It started on the Huawei P40 (Kirin 990), hence the name.
 | Vivo V21s (Helio G80) | Mali-G52 MC2 | 13, 4.14 | JM 11.27 | driver tests; Winlator NFS Most Wanted with `WRAPPER_RESOURCE_TYPE=opaque`; Winlator renderer | works, see [common problems](#common-problems) |
 | Other Bifrost phones (G71, G31, G51, G52 on other SoCs) | | | | untested | should start; please [report](#something-not-working) |
 
-Per-game results and FPS: [docs/GAMES.md](docs/GAMES.md). How the driver is tested and what the
+Redmi 14C work status and next milestones: [docs/REDMI14C.md](docs/REDMI14C.md) and [docs/ROADMAP-REDMI14C.md](docs/ROADMAP-REDMI14C.md). Per-game results and FPS: [docs/GAMES.md](docs/GAMES.md). How the driver is tested and what the
 tests found: [docs/TESTS.md](docs/TESTS.md) and [docs/CTS.md](docs/CTS.md).
 
 ## Download
