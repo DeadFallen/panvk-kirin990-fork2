@@ -254,3 +254,45 @@
 
 Это правило не запрещает обоснованные межрепозиторные исправления; оно требует сначала доказать необходимость и записать план в документации того репозитория, который предполагается менять.
 
+
+
+### 2026-12-22 — JM deferred-submit failure and atom-ID lifetime audit
+
+Static audit of the ordered patch series (Mesa base + 0075 + 0079 + 0088)
+found two unresolved correctness hazards. Neither is confirmed as a runtime
+failure on Redmi 14C; both concern opt-in paths and remain disabled by default.
+
+1. **Deferred JOB_SUBMIT error is swallowed (0079).** `kbase_defer_flush()`
+   returns `void`. On ioctl failure it logs, clears each pending slot's
+   `atom_number`, and drops the deferred count, but does not propagate failure
+   to `kbase_kmod_job_submit_dep()` or the Vulkan queue submitter. The caller
+   has already received the allocated atom ID and may have recorded it in
+   `queue->last_any_atom`, `queue->last_frag_atom`, `queue->in_dep`,
+   semaphore targets, and event operations. The queue submit path therefore
+   cannot distinguish a submitted atom from one discarded by a failed flush.
+   A flush can also happen before the final `defer_end()`: at the 64-atom
+   buffer limit, while allocating another slot, or before a wait / immediate
+   submit / fence export. A fix must use a sticky per-thread batch error,
+   prevent further enqueue after failure, propagate failure through every
+   flush-triggering API, handle zero atom returns without relying on
+   `assert()`, and make the Vulkan queue return a device-lost/error result
+   before publishing success signals. Merely changing `defer_end()` to return
+   a boolean is insufficient because an earlier internal flush can fail.
+
+2. **Per-queue atom ownership table can become stale (0075).** The kbase
+   allocator cycles atom numbers through 1..255 and reuses a number after its
+   previous slot is reclaimed. `queue->atom_seq[256]` is only updated when
+   PanVK submits an atom; it has no generation/owner invalidation when kbase
+   recycles that number. A later atom from another queue can therefore match a
+   stale nonzero entry and be misclassified as belonging to this queue by
+   `dep_type()` / newest-semaphore selection. A correct fast path needs a
+   generation or ownership token shared with the allocator, or must be removed.
+   Clearing the table on local completion alone is not sufficient because
+   completion and reuse are observed in the kbase layer and atom numbers are
+   device-context-wide.
+
+**Disposition:** keep `PANVK_JM_SUBMIT_BATCH` and
+`PANVK_JM_SEM_NEWEST` disabled by default on G52. Do not opt in for
+performance testing until error propagation and atom-generation ownership
+are implemented and covered by deterministic tests, multi-queue stress, and
+CTS. No build, CI run, or device test was performed for this audit.
