@@ -1,16 +1,21 @@
 From 4e2f0a3b8c2f7b19d8a6e4c2b1f0a9d8c7e6f502 Mon Sep 17 00:00:00 2001
 From: DeadFallen <deadfallen@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 19:05:00 +0300
-Subject: [PATCH 88/88] panvk/kbase: keep WIP JM queue changes opt-in on G52
+Subject: [PATCH 88/88] panvk: keep unvalidated JM fast paths opt-in on G52
 
 Patch 0079 is explicitly WIP and not CTS-tested. Its nonblocking event
 reader and per-submit deferred atom batching were measured on a different
-device/workload. Keep the known synchronous/per-atom path as the Redmi G52
-default until target-side queue and fence correctness is established.
+device/workload. Patch 0075's newest-semaphore-atom fast path also lacks
+Redmi G52 queue-ownership and atom-reuse validation: atom numbers are
+recycled, while the per-queue atom_seq table is not cleared on reuse. Keep
+all three paths disabled by default until target-side queue and fence
+correctness is established.
 
 PANVK_KBASE_NONBLOCK=1 opts in to nonblocking event reads.
 PANVK_JM_SUBMIT_BATCH=1 opts in to per-submit atom batching.
-Explicit =0 continues to force the old path.
+PANVK_JM_SEM_NEWEST=1 opts in to newest-semaphore-atom selection.
+Only the literal value 1 enables each experiment; unset and other values
+keep the conservative path.
 
 ---
  src/panfrost/lib/kmod/kbase_kmod.c | 4 ++--
@@ -45,3 +50,19 @@ index 93187ac7318..00000000000 100644
 -   if (!on || kd->is_csf || kd->atom_stride > KBASE_DEFER_STRIDE_MAX)
 +   if (!enabled || kd->is_csf || kd->atom_stride > KBASE_DEFER_STRIDE_MAX)
        return;
+
+@@ -1000,6 +1000,10 @@
+       static int newest_only = -1;
+-      if (newest_only < 0) {
++      int newest_enabled = __atomic_load_n(&newest_only, __ATOMIC_ACQUIRE);
++      if (newest_enabled < 0) {
+          const char *e = getenv("PANVK_JM_SEM_NEWEST");
+-         newest_only = !(e && e[0] == '0');
++         int value = e && e[0] == '1';
++         int expected = -1;
++         __atomic_compare_exchange_n(&newest_only, &expected, value, false,
++                                     __ATOMIC_RELEASE, __ATOMIC_RELAXED);
++         newest_enabled = __atomic_load_n(&newest_only, __ATOMIC_ACQUIRE);
+       }
+-      bool all_ours = newest_only && n_in > 1;
++      bool all_ours = newest_enabled && n_in > 1;
