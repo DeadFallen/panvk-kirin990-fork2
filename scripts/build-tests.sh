@@ -38,7 +38,9 @@ spv "$ROOT/tests/stress/vpull.vert" vpull.vert
 "$CC" -O2 -w $INC -I"$OUT/gen" -I"$ROOT/tests/stress" "$ROOT/tests/stress/memspeed.c" -o "$OUT/tests/memspeed" -ldl -lm
 "$CC" -O1 -w $INC -I"$OUT/gen" "$ROOT/tests/lwg/lwg.c" -o "$OUT/tests/lwg" -ldl
 spv "$ROOT/tests/lwg/rg.comp" rg
+spv "$ROOT/tests/ssbovec/ssbovec.comp" ssbovec
 "$CC" -O1 -w $INC -I"$OUT/gen" "$ROOT/tests/lwg/lwg_global.c" -o "$OUT/tests/lwg_global" -ldl
+"$CC" -O2 -w $INC -I"$OUT/gen" "$ROOT/tests/ssbovec/ssbovec.c" -o "$OUT/tests/ssbovec" -ldl
 "$CC" -O1 -w $INC -I"$OUT/gen" -DUSAGE_DST=0x333 "$ROOT/tests/compositor/comp.c" -o "$OUT/tests/compositor" -ldl -landroid -lnativewindow
 A="$ZB/tests/ahb"
 "$CC" -O1 -w $INC -I"$A" "$ROOT/tests/ahb/ahb2.c" -o "$OUT/tests/ahb2" -ldl -landroid -lnativewindow
