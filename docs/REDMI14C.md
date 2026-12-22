@@ -54,8 +54,8 @@ These are audit leads, not proven causes of the visible artifacts.
 
 1. **SSBO correctness:** the 16-byte bounded-load vectorizer in patch 0034 was
    measured primarily on G76. It is now opt-in for this Redmi target; branchless
-   bounded loads remain enabled. This isolates the vector merge optimization
-   without removing the whole robust-load lowering.
+   bounded-load lowering is also opt-in pending G52 validation. The guarded
+   robust-load path remains the default alongside vectorization being disabled.
 2. **Queue/synchronization:** patch 0079 is explicitly WIP and its submit batching
    and nonblocking Kbase event handling have not passed CTS in this target fork.
    Audit these independently before treating them as performance defaults.
