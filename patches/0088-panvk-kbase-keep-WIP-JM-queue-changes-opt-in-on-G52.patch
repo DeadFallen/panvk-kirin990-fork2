@@ -7,11 +7,12 @@ Patch 0079 is explicitly WIP and not CTS-tested. Its nonblocking event
 reader and per-submit deferred atom batching were measured on a different
 device/workload. Patch 0075's newest-semaphore-atom fast path also lacks
 Redmi G52 queue-ownership and atom-reuse validation: atom numbers are
-recycled, while the per-queue atom_seq table is not cleared on reuse. Keep
-all three paths disabled by default until target-side queue and fence
-correctness is established.
+recycled, while the per-queue atom_seq table is not cleared on reuse. Keep the nonblocking reader, event batching, deferred submit batching, and
+newest-semaphore selection disabled by default until target-side queue,
+event-drain, and fence correctness is established.
 
 PANVK_KBASE_NONBLOCK=1 opts in to nonblocking event reads.
+PANVK_KBASE_EVENT_BATCH=1 opts in to reading up to 16 kbase events at once.
 PANVK_JM_SUBMIT_BATCH=1 opts in to per-submit atom batching.
 PANVK_JM_SEM_NEWEST=1 opts in to newest-semaphore-atom selection.
 Only the literal value 1 enables each experiment; unset and other values
@@ -76,7 +77,7 @@ diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_km
 +   if (batch_enabled < 0) {
        const char *e = getenv("PANVK_KBASE_EVENT_BATCH");
 -      ev_batch = !(e && e[0] == '0');
-+      int value = !(e && e[0] == '0');
++      int value = e && e[0] == '1';
 +      int expected = -1;
 +      __atomic_compare_exchange_n(&ev_batch, &expected, value, false,
 +                                  __ATOMIC_RELEASE, __ATOMIC_RELAXED);
