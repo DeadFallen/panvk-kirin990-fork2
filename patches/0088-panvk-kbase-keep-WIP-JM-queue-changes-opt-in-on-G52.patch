@@ -70,3 +70,39 @@ diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/j
        }
 -      bool all_ours = newest_only && n_in > 1;
 +      bool all_ours = newest_enabled && n_in > 1;
+diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -3542,6 +3542,10 @@
+    static int ev_batch = -1;
+-   if (ev_batch < 0) {
++   int batch_enabled = __atomic_load_n(&ev_batch, __ATOMIC_ACQUIRE);
++   if (batch_enabled < 0) {
+       const char *e = getenv("PANVK_KBASE_EVENT_BATCH");
+-      ev_batch = !(e && e[0] == '0');
++      int value = !(e && e[0] == '0');
++      int expected = -1;
++      __atomic_compare_exchange_n(&ev_batch, &expected, value, false,
++                                  __ATOMIC_RELEASE, __ATOMIC_RELAXED);
++      batch_enabled = __atomic_load_n(&ev_batch, __ATOMIC_ACQUIRE);
+    }
+-   const unsigned max_ev = ev_batch ? 16 : 1;
++   const unsigned max_ev = batch_enabled ? 16 : 1;
+
+diff --git a/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
+--- a/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
++++ b/src/panfrost/vulkan/panvk_vX_cmd_push_constant.c
+@@ -119,6 +119,10 @@
+    static int reuse_on = -1;
+-   if (reuse_on < 0) {
++   int reuse_enabled = __atomic_load_n(&reuse_on, __ATOMIC_ACQUIRE);
++   if (reuse_enabled < 0) {
+       const char *e = getenv("PANVK_PUSH_REUSE");
+-      reuse_on = e && e[0] == '1';
++      int value = e && e[0] == '1';
++      int expected = -1;
++      __atomic_compare_exchange_n(&reuse_on, &expected, value, false,
++                                  __ATOMIC_RELEASE, __ATOMIC_RELAXED);
++      reuse_enabled = __atomic_load_n(&reuse_on, __ATOMIC_ACQUIRE);
+    }
+-   const bool reuse = reuse_on && cmdbuf->state.push_reuse_allowed &&
