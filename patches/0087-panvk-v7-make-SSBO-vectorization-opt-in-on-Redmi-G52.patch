@@ -21,15 +21,21 @@ diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_v
 index 5e1d49b39bb..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -724,8 +724,9 @@ panvk_vectorize_bounded_loads(nir_shader *nir)
+@@ -724,9 +724,14 @@ panvk_vectorize_bounded_loads(nir_shader *nir)
  {
     static int enabled = -1;
-    if (enabled < 0) {
--      const char *e = getenv("PANVK_V7_NO_SSBO_VEC");
--      enabled = !(e && e[0] == '1');
-+      const char *e = getenv("PANVK_V7_SSBO_VEC");
-+      const char *no = getenv("PANVK_V7_NO_SSBO_VEC");
-+      enabled = e && e[0] == '1' && !(no && no[0] == '1');
+-   if (enabled < 0) {
++   int enabled_value = __atomic_load_n(&enabled, __ATOMIC_ACQUIRE);
++   if (enabled_value < 0) {
+       const char *e = getenv("PANVK_V7_SSBO_VEC");
+       const char *no = getenv("PANVK_V7_NO_SSBO_VEC");
+-      enabled = e && e[0] == '1' && !(no && no[0] == '1');
++      int value = e && e[0] == '1' && !(no && no[0] == '1');
++      int expected = -1;
++      __atomic_compare_exchange_n(&enabled, &expected, value, false,
++                                  __ATOMIC_RELEASE, __ATOMIC_RELAXED);
++      enabled_value = __atomic_load_n(&enabled, __ATOMIC_ACQUIRE);
     }
-    if (!enabled)
+-   if (!enabled)
++   if (!enabled_value)
        return false;
