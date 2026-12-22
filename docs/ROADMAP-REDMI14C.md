@@ -355,3 +355,45 @@ The previous taxonomy note is now strengthened by a matching MediaTek JM source 
 **Matching implementation cross-checks:** `mali_kbase_jm.c:kbase_jm_return_atom_to_js()` requeues `STOPPED` and `REMOVED_FROM_NEXT`; `mali_kbase_jd.c:kbase_jd_done_worker()` special-cases `STOPPED` and logs other non-DONE completions as GPU faults; `mali_kbase_event.c:kbase_event_dequeue()` emits `DRV_TERMINATED` on event-stream closure; `mali_kbase_core_linux.c` maps that event to `-EPIPE` when it is the first read result. These are source-level findings, not runtime tests on the Redmi device.
 
 **References:** [MediaTek r49p1 UAPI header](https://github.com/osquera/android_kernel_unihertz_jellystar-mediatek_modules/blob/lineage-24.0/gpu/gpu_mali/mali_avalon/a16w_jm/drivers/gpu/arm/midgard/include/uapi/gpu/arm/midgard/jm/mali_base_jm_kernel.h), [MediaTek r49p1 JM return path](https://github.com/osquera/android_kernel_unihertz_jellystar-mediatek_modules/blob/lineage-24.0/gpu/gpu_mali/mali_avalon/a16w_jm/drivers/gpu/arm/midgard/mali_kbase_jm.c), [G52/MT6768 UAPI 11.46 findings](https://github.com/0x8055/panvk-g52-oppo-a38/blob/c23d479ada9964ee9c4f55ca625d418488465103/docs/panvk-g52-oppo-a38-findings-en.md).
+
+
+### 2026-12-22 — JM wait/submit call-site map and status contract
+
+The pinned JM base patch and ordered 0075/0076/0079/0088 series were traced from the kbase atom helpers into PanVK queue, sync, event, and present paths. This closes the call-site inventory needed before any implementation. Findings remain static; no runtime reproduction is claimed.
+
+#### Current wait semantics
+
+- `kbase_wait_atom()` returns `true` for atom 0 or a completed `DONE` atom; it returns `false` for a completed non-DONE event, invalid/missing identity, timeout, and event-reader failure. The bool does not identify which case occurred.
+- A tracked completed atom consumes one waiter reference before returning, whether success or GPU error. Timeout and event-reader failure return before consuming it. The retry helper therefore may leave the original in-flight atom's reference outstanding.
+- The missing-slot fallback consults `atom_failed[]` and `last_done_atom_ctx[]`, both indexed only by the 8-bit atom ID. Allocation resets those arrays on ID reuse. There is no generation check.
+- `kbase_kmod_atom_is_done()` is a separate non-consuming query. It also returns false for both "not complete" and event-drain failure; its present-fence caller treats false as a reason to try fence export, not as permission to resubmit a job.
+- `kbase_kmod_job_submit_retry()` retries every false wait result. This includes event transport failure and timeout, not only a known completed GPU error. Based on the matching r49p1 event taxonomy already documented above, no userspace-visible event is currently established as a safe generic resubmit signal.
+
+#### Wait call sites and required propagation
+
+1. **Queue/signal sync wait callback — `panvk_jm_kbase_wait_atoms()`.** It waits each stored target through `P4_WAIT`; false becomes `VK_TIMEOUT` only when the deadline has elapsed, otherwise `VK_ERROR_DEVICE_LOST`. It does not retry. This is the closest existing status-bearing boundary, but the kbase bool still hides the underlying reason and raw event code.
+2. **Imported kbase syncs in `gpu_queue_submit()`.** Up to eight imported atom targets are collected. A target beyond that array is waited immediately and its result is ignored. After collection, every target except the first is also CPU-waited with its result ignored; only the first becomes `queue->in_dep`. Any failed extra wait can therefore be followed by submission that assumes the dependency completed.
+3. **Signal-target overflow in `gpu_queue_submit()`.** When the outgoing target array is full, the code waits `queue->in_dep` synchronously and ignores the result before clearing it. Failure must abort the queue operation rather than publish a successful signal.
+4. **V/T/C warm-up in `panvk_queue_submit_batch()`.** A pending `queue->in_dep` is waited and cleared without checking the result. The return from `kbase_kmod_job_submit_retry()` is discarded, then `queue->warmed_up` is set true. A failed prerequisite or failed warm-up submit is therefore hidden.
+5. **Fragment warm-up in `panvk_queue_submit_batch()`.** The bounded 16 ms wait for the preceding V/T/C atom is ignored. The subsequent `queue->in_dep` wait is also ignored and cleared. The fragment retry result is stored in `ok` but never used; `queue->frag_warmed_up` is set true regardless.
+6. **Event status query.** The event-status path performs a zero-timeout atom wait. It sets the event signaled only on true and otherwise reports reset. This collapses "still pending" and wait/read failure into the same query result; confirm the Vulkan-facing behavior when implementing the new status contract.
+7. **Trace/sync debug waits.** The `P4_WAIT` macro is also used in debug-only synchronous paths and asserted. These paths must compile against the new return type, but assertions are not a substitute for production error propagation.
+8. **Present-fence readiness.** `kbase_kmod_atom_is_done()` is used before exporting a real present fence. Its false result falls back to the existing export attempt/CPU wait path; it must remain distinct from the blocking wait and must not consume the atom's waiter reference.
+9. **Atom release.** `kbase_kmod_atom_release()` decrements at most one waiter for a matching numeric ID. Queue target replacement releases an evicted target, but every retained target still requires a matching wait or release. Queue teardown, sync reset/re-arm, and event replacement must be included in the final ownership ledger.
+
+#### Deferred-submit flush triggers
+
+The 0079 thread-local deferred list can flush at scope begin, scope end, the 64-atom capacity boundary, atom allocation pressure, before a wait, before an immediate submit, and before present-fence export. All these triggers currently call a `void` flush. On ioctl failure it clears the pending slots' atom IDs and resets the deferred count, while PanVK may already have stored those IDs in queue history, dependency fields, event operations, and signal targets. A failure at any trigger must become sticky for the entire defer scope; no later atom may be enqueued or returned as valid after that failure.
+
+The queue helper currently returns only a `uint64_t` last-atom value. It has no channel for reporting prerequisite-wait, warm-up, or deferred-flush failure to `gpu_queue_submit()`. The queue-level repair therefore needs a status return plus explicit atom outputs, and a single cleanup path that closes an active defer scope before returning. Signal syncs must not be published as successful after a failed submit or prerequisite wait.
+
+#### Minimum safe API/lifetime contract before coding
+
+- Replace the boolean wait result with a typed outcome that distinguishes at least: completed successfully; completed with GPU event error (carrying the raw event code); timeout; event-reader/transport failure (carrying the transport error); context/device termination; and unknown or stale atom identity.
+- Keep the raw event code separate from transport status. Do not infer the category from `errno` after unrelated calls.
+- Retry policy must be conservative: no resubmission for timeout, event-reader failure, unknown/stale atom, context termination, or any completed non-DONE event unless a specific Redmi kernel event is independently proven retryable.
+- Atom references must be generation-safe. Since the kernel dependency ABI itself carries only an 8-bit atom ID, a userspace generation token alone is insufficient: the allocator must also prevent numeric ID reuse while any queue, sync, event, waiter, or deferred dependency still owns a reference to that atom.
+- Reclamation must never bypass outstanding waiter/reference counts. `no_waiter` dependency-only atoms, explicit release, target replacement, sync reset/re-arm, and queue teardown need a balanced ownership ledger.
+- A deferred flush failure must invalidate the whole active scope, preserve enough state to release/retire every allocated atom safely, and propagate to the Vulkan queue before success signals are published.
+
+**Disposition:** call-site inventory is complete for the pinned JM patch series. No code was changed in this pass. Keep `PANVK_JM_SUBMIT_BATCH` and `PANVK_JM_SEM_NEWEST` off by default. Next implementation work can begin only against this contract, with focused host-side tests for atom lifetime/status transitions and deterministic mocked ioctl/event-reader failures before any device build.
