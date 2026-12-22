@@ -69,3 +69,4 @@ diff --git a/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/j
 +         newest_enabled = __atomic_load_n(&newest_only, __ATOMIC_ACQUIRE);
        }
 -      bool all_ours = newest_only && n_in > 1;
++      bool all_ours = newest_enabled && n_in > 1;
