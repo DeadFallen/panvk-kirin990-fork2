@@ -68,16 +68,23 @@ diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_v
 index 5e1d49b39bb..00000000000 100644
 --- a/src/panfrost/vulkan/panvk_vX_shader.c
 +++ b/src/panfrost/vulkan/panvk_vX_shader.c
-@@ -424,7 +424,8 @@ panvk_v7_branchless_ssbo(void)
-    static int v = -1;
-    if (v < 0) {
--      const char *e = getenv("PANVK_V7_BRANCHY_SSBO");
--      v = !(e && e[0] == '1');
-+      const char *e = getenv("PANVK_V7_BRANCHLESS_SSBO");
-+      const char *no = getenv("PANVK_V7_BRANCHY_SSBO");
-+      v = e && e[0] == '1' && !(no && no[0] == '1');
-    }
-    return v;
- }
---
-2.43.0
+@@ -420,11 +420,20 @@
++static once_flag panvk_v7_branchless_ssbo_once = ONCE_FLAG_INIT;
++static bool panvk_v7_branchless_ssbo_enabled;
++
++static void
++panvk_v7_branchless_ssbo_init(void)
++{
++   const char *e = getenv("PANVK_V7_BRANCHLESS_SSBO");
++   const char *no = getenv("PANVK_V7_BRANCHY_SSBO");
++   panvk_v7_branchless_ssbo_enabled =
++      e && e[0] == '1' && !(no && no[0] == '1');
++}
++
++@@ -424,7 +433,8 @@ panvk_v7_branchless_ssbo(void)
++   call_once(&panvk_v7_branchless_ssbo_once, panvk_v7_branchless_ssbo_init);
++   return panvk_v7_branchless_ssbo_enabled;
++ }
++--
++2.43.0
++
