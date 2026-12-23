@@ -902,3 +902,17 @@ Implications for the ownership model:
 Additional teardown question retained as unresolved: the JM queue-destroy hunk in the pinned patch has a bounded vk_sync_wait only under PAN_ARCH == 9, so that wait is not compiled for the Redmi G52 arch7 path. The generic vk_queue_finish() must not be assumed to provide GPU-idle semantics; its exact pinned Mesa implementation and Vulkan device-teardown preconditions need separate verification before this is classified as a defect. No queue teardown behavior was changed.
 
 Verification boundary: static inspection of the pinned patch only. No runtime source was edited, no build or CI was run, and no WCP/APK was produced or installed.
+
+
+### 12.14. 2026-12-23 — JM queue teardown wait: Vulkan contract check
+
+The teardown question from section 12.13 was checked against the Vulkan device-destruction contract. The Khronos vkDestroyDevice reference states that vkDeviceWaitIdle can be used to ensure no work is active and places responsibility for destroying the device's child objects on the application; it does not define vkDestroyDevice as an implicit device-idle wait (https://docs.vulkan.org/refpages/latest/refpages/source/vkDestroyDevice.html).
+
+Disposition:
+
+- The absence of the extra two-second queue-sync wait under PAN_ARCH == 7 is not, by itself, a PanVK correctness defect. A valid application must gate device destruction with vkDeviceWaitIdle when it needs to ensure no work remains active.
+- The PAN_ARCH == 9 bounded wait is a defensive teardown measure in that path, not evidence that arch7 is required to perform an implicit wait.
+- Generic vk_queue_finish() host-submit cleanup must not be mistaken for a GPU-idle primitive, but the Vulkan contract means that this observation alone does not establish a driver bug.
+- Keep this as a documented non-finding unless a separate valid-usage path demonstrates that PanVK itself frees or unmaps a resource while submitted work may still legally reference it after the required idle gate.
+
+No source change or test was needed for this disposition. The remaining priority is atom-ID generation/lifetime and sync fan-out, not adding an unconditional teardown stall.
