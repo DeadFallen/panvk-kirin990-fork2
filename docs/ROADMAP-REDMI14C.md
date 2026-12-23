@@ -783,3 +783,36 @@ A complete pass over the remaining kbase_kmod_wait_atom() call sites found an ad
 5. Только после этого начинать исправление runtime-кода в отдельной серии коммитов на audit/dev branch, не меняя main и не запуская CI без конкретной необходимости.
 
 **Итоговый статус на дату записи:** аудит JM/kbase выявил существенные риски управления atom/sync ownership и обработки ошибок; patch 0088/0089 получили защитные изменения и статическую проверку структуры. Архитектура безопасного исправления ещё не реализована, findings не закрыты, целевой Redmi runtime/CTS не проверен. Проект не готов к заявлению о стабильном PanVK release.
+
+
+### 12.9. 2026-12-23 — inventory persistent queue atom fields (static source audit)
+
+The next audit step was performed against the exact pinned base patch in `patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch` (the patch is the source of the JM queue implementation being audited). This is a field inventory, not yet a claim that every stored dependency ID is invalid: the exact Redmi vendor kbase r49 dependency-resolution semantics remain unverified.
+
+| Queue field | Writes | Reads / use | Current ownership observation |
+|---|---|---|---|
+| `last_submitted_atom` | Updated from each nonzero batch return atom | Used for event-op fallback and when an empty submit has no new targets | No clear/release site found. Finding 47 already documents the consumed-ID reuse path. |
+| `last_any_atom` | Updated after V/T/C and fragment submissions | Used as the next V/T/C or fragment pre-dependency | No clear/release site found. It aliases the latest `last_vtc_atom` or `last_frag_atom`; it is not an independent reference. |
+| `last_frag_atom` | Updated on fragment submission | Used as a fallback dependency and as the prior-fragment dependency when overlap is enabled | No clear/release site found. It aliases the same fragment ID also stored in `last_any_atom` and `half_frag_atom[heap_half]`. |
+| `half_frag_atom[2]` | Updated for the selected tiler-heap half after fragment submission | Read by the overlap V/T path for that heap half | No clear/release site found. Values persist across submits and heap-half reuse. G52 overlap remains disabled by the conservative patch; this does not remove the stale-value question for opt-in experiments. |
+| `last_vtc_atom` | Updated after V/T/C submission | Read by the overlap V/T path as its second dependency | No clear/release site found. When a V/T atom is submitted with a following fragment job, the submit helper passes `no_waiter=true`; its userspace slot may therefore be reclaimed as soon as completion is observed. |
+| `in_dep` | Set from the first imported GPU-wait target | Passed as a job dependency, or synchronously waited when the path cannot preserve it; then cleared | This is borrowed from an imported sync payload rather than created by the queue. The exact point at which the source payload's ownership is consumed/retained still needs to be traced through the sync import and queue caller contract. |
+
+Additional verified details:
+
+- `submit_atoms` is zeroed at the start of each `vkQueueSubmit`, then populated by `note_submitted()`; it only exists under `PAN_ARCH == 9`. It is not the lifetime tracker for the Redmi Mali-G52 / PanVK v7 path.
+- `last_vtc_atom` and `last_any_atom` are written from the same V/T/C atom. If a fragment job follows, the V/T/C atom is submitted with `no_waiter=true`; the fragment atom becomes the batch's returned completion target.
+- A fragment atom is returned as the batch completion atom and is also copied into `last_frag_atom`, `last_any_atom`, and one `half_frag_atom[]` slot. Those are multiple numeric aliases, not multiple retained waiter references.
+- The userspace atom allocator cycles through 8-bit IDs 1..255. `kbase_reclaim_completed()` clears every completed slot without checking `waiters`; therefore a persistent queue field cannot be assumed safe merely because the corresponding slot was initially allocated with a waiter.
+- `dep_type()` marks dependencies as DATA only when the atom is in the current-submit bitset on arch 9; otherwise it uses ORDER. This changes error propagation semantics, not atom ownership or generation safety.
+- The pinned userspace patch writes dependency IDs into `base_jd_atom.pre_dep[]`, but the exact target-kernel behavior when a dependency has already completed or its 8-bit ID has been reused is still not established for the Redmi vendor kernel.
+
+**Current disposition:** the source inventory confirms that queue state contains several long-lived numeric aliases, including no-waiter V/T atoms on the V/T+fragment path. It does not yet prove the kernel will mis-resolve every such dependency: kernel-side dependency lookup and the exact vendor r49 implementation must be checked before prescribing a runtime fix. Do not clear these fields opportunistically; that could break queue ordering or tiler-heap safety.
+
+**Next actions:**
+1. Trace the full source and caller contract for `panvk_kbase_sync_gpu_wait_targets()`, `panvk_kbase_sync_set_pending()`, `kbase_cpu_sync_wait_one()`, and imported sync payload lifetime to settle `in_dep` ownership.
+2. Locate the closest public kbase r49 source and compare atom lookup, pre_dep resolution, atom reuse, completion event ordering, and dependency references with the Redmi kernel's reported UAPI 11.46. Record any source-version mismatch explicitly.
+3. Complete the read/write/retire map for all persistent queue fields, including queue destroy and queue idle paths, then define the ownership state machine before editing runtime code.
+4. Add focused host tests for queue-field aliasing, ID reuse, empty submits, overlap heap-half reuse, and imported dependency ownership. Do not run full Android/WCP builds or CI until a specific integration candidate exists.
+
+**Verification boundary:** static source inspection only. No driver code was changed; no build, CI, WCP packaging, install, Redmi runtime test, CTS, or game test was performed by this inventory.
