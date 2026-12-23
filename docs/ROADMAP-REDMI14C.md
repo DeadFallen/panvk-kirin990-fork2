@@ -843,3 +843,36 @@ During the preceding conversation, a retry was mistakenly triggered for workflow
 - No changes were made to `redmi14c-dev` by this documentation update. The audit branch remains the only branch changed here.
 
 **Follow-up:** investigate patch 0087's context against the pinned Mesa + base series on the correct branch only if/when build validation becomes necessary. Do not rerun CI merely to retry the same uncorrected patch application failure.
+
+
+### 12.12. 2026-12-23 — public Bifrost JM kernel comparison for atom-ID lifetime
+
+A public Arm Bifrost r44p0 kernel source was located and inspected as the closest usable public JM implementation found in this pass. This is a comparative source, not the Redmi 14C vendor kernel and not proof of the exact r49 implementation. The target device still reports kernel 6.6.118-android15 and kbase UAPI 11.46; no exact matching vendor source was found.
+
+Source files inspected:
+
+- bifrost/r44p0/kernel/drivers/gpu/arm/midgard/mali_kbase_jd.c (public blob a67674622ac5408665f19a0677da3b41c33f23e0).
+- bifrost/r44p0/kernel/drivers/gpu/arm/midgard/mali_kbase_event.c (public blob 910c51170ae8e92002746117f851b62a44d12bb4).
+- bifrost/r44p0/kernel/drivers/gpu/arm/midgard/jm/mali_kbase_jm_defs.h (public blob c3672b1b9baed660b870741022a9976d460c6a89).
+
+Verified behavior in this public r44p0 implementation:
+
+1. base_atom_id is an 8-bit identifier and the kernel maintains BASE_JD_ATOM_COUNT atom slots. kbase_jd_submit() selects the new atom slot by user_atom.atom_number and waits until that slot reaches KBASE_JD_ATOM_STATE_UNUSED before reusing the same number (JD source around lines 1166–1214).
+2. A submitted pre_dep is resolved by indexing jctx->atoms[dep_atom_number]. If the selected slot is UNUSED or COMPLETED, the code treats it as an already-finished dependency when its stored event code is BASE_JD_EVENT_DONE; otherwise it propagates the stored failure according to dependency type. If the slot is still active, the kernel stores a pointer to that atom and links the dependent atom into its dependency list (JD source around lines 825–868).
+3. The event path changes the atom slot to UNUSED in kbase_event_process(), then wakes waiters. For normal events this occurs during kbase_event_dequeue(); event-suppressed atoms use the no-report processing path. Thus slot reuse is gated by kernel event processing, not by a generation-bearing handle. The 8-bit ID alone does not distinguish an old completed atom from a later occupant of the same slot (event source around lines 32–53 and 87–97).
+4. Once a dependency has been resolved while the target atom is still active, the kernel pointer/list relationship tracks that active atom. The risky interval is specifically a userspace-held numeric ID that outlives the corresponding event/slot lifetime and is submitted again after the slot has become reusable. If the slot is still unused with a successful stored event, the dependency is treated as complete; if the same ID has since been reused for a new active atom, the lookup can bind to that new occupant. This is a concrete hazard model in r44p0, not yet a proven Redmi r49 defect.
+5. The public r44p0 code therefore supports the need to distinguish atom-ID aliases from retained kernel dependencies. It does not justify adding a guessed userspace reference counter: the kernel's actual lifetime is tied to JD slot state and event processing, and the target vendor implementation must be checked before changing PanVK ownership.
+
+Version and applicability boundary:
+
+- This is Bifrost r44p0 JM source, not r49p0 and not the Redmi vendor source. It is closer to the target architecture/path than the previously consulted r9p0 source, but release-version equivalence is not established.
+- The Redmi UAPI report (11.46), Android kernel version (6.6.118), and JM atom stride (56 bytes) do not by themselves prove the vendor tree is byte-for-byte or behaviorally identical to this r44p0 source.
+- No exact r49p0 public JM source was located in this search pass. Do not silently label r44p0 as r49p0.
+- No runtime change is authorized by this comparison. Persistent queue fields must not be opportunistically cleared, and no new retain/release scheme should be implemented until the target kernel contract and all PanVK caller paths are reconciled.
+
+Updated audit direction:
+
+1. Compare the r44p0 behavior above with any exact vendor-kernel evidence that can be obtained from the device's exposed build metadata or a matching public source tree; preserve the source-version mismatch if none exists.
+2. Finish the PanVK-side queue idle/destroy and event-consumption map, especially whether each persistent queue ID can be observed after the corresponding kbase_kmod_wait_atom() consumed its event.
+3. Build a state table that distinguishes (a) a live kernel dependency pointer, (b) a completed atom whose event is not yet consumed, (c) a consumed/reusable atom slot, and (d) a stale numeric alias copied into queue/sync state.
+4. Only then specify the smallest ownership-safe PanVK correction and focused host tests. No Android/WCP build, CI run, package, install, or device test was performed for this comparison.
