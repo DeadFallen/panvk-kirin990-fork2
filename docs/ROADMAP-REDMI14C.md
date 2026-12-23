@@ -635,3 +635,18 @@ A complete pass over the remaining kbase_kmod_wait_atom() call sites found an ad
 - verify queue dependency state, `last_*_atom` fields, batch `issued` state, and sync payloads remain consistent after each failure.
 
 **Disposition:** confirmed by static control-flow analysis of the pinned JM patch's `kbase_kmod_job_submit_dep()` and `panvk_queue_submit_batch()` paths. This is not a Redmi runtime reproduction. No driver code was changed; no build, CI, or device test was run.
+
+
+### 2026-12-23 — queue retains a consumed last-submitted atom ID for future empty submits
+
+47. **`queue->last_submitted_atom` outlives the atom waiter reference and is reused by later submits.** The queue structure documents this field as the last submitted atom and the JM submit path updates it when a batch returns a nonzero atom. There is no corresponding clear/release of this field in the pinned JM queue path. At the end of every submit, when the current submit produced no completion targets, the code copies `queue->last_submitted_atom` into the new `targets[]` array so an empty submit still waits for earlier queue work. However, the atom reference is consuming: `kbase_kmod_wait_atom()` decrements `s->waiters` when it observes completion, and the CPU sync wait callback uses that function. A prior wait on `queue->sync` or on a semaphore carrying the same copied target can therefore consume the only waiter while `queue->last_submitted_atom` continues to hold the numeric ID. A later empty submit republishes that stale ID. If the slot has been reclaimed and the 8-bit atom ID reused, the later wait can observe or wait for an unrelated atom; even without reuse, it relies on historical completion-cache state rather than a live owned atom reference. This is a persistent queue-field aliasing problem in addition to the already-recorded sync fan-out ownership issue.
+
+**Required correction:** do not retain a bare atom number in `queue->last_submitted_atom` after its ownership has been transferred to completion syncs. Represent queue completion with an independently owned reference, or keep a queue-owned reference and explicitly retain/release it when updating the field. When an empty submit needs to cover prior work, transfer/retain a valid live reference before publishing it; clear the field only after its ownership is retired. The fix must also account for the queue sync and semaphore fan-out so one waiter cannot consume another owner's reference.
+
+**Focused tests:**
+- submit GPU work, wait the queue completion sync, then submit an empty batch and verify it does not reference the consumed atom ID;
+- submit GPU work, signal a semaphore with the same targets, wait the semaphore first, then submit an empty queue operation;
+- force atom-ID reuse after the prior completion and verify the empty submit cannot wait on an unrelated new atom;
+- verify queue destruction and repeated empty submits release the queue-owned reference exactly once.
+
+**Disposition:** confirmed by static control-flow analysis: the pinned JM patch assigns `queue->last_submitted_atom`, reads it in the empty-target fallback, and contains no clear/release site for the field. The consuming behavior is implemented by `kbase_wait_atom()` and the JM CPU sync callback. This is not a Redmi runtime reproduction. No driver code was changed; no build, CI, or device test was run.
