@@ -816,3 +816,30 @@ Additional verified details:
 4. Add focused host tests for queue-field aliasing, ID reuse, empty submits, overlap heap-half reuse, and imported dependency ownership. Do not run full Android/WCP builds or CI until a specific integration candidate exists.
 
 **Verification boundary:** static source inspection only. No driver code was changed; no build, CI, WCP packaging, install, Redmi runtime test, CTS, or game test was performed by this inventory.
+
+
+### 12.10. 2026-12-23 — imported sync payload and `in_dep` ownership trace
+
+The next part of the planned ownership map was traced through the pinned base patch:
+
+1. `panvk_kbase_sync_gpu_wait_targets()` locks the source sync, copies its numeric `targets[]` into the caller's output, and unlocks. It does not retain an atom reference or transfer the source payload.
+2. `panvk_per_arch(gpu_queue_submit)` copies those IDs into a local `in_atoms[]`; the first becomes `queue->in_dep`, while additional IDs are passed to consuming `kbase_kmod_wait_atom()` calls. Those extra wait results are ignored in the pinned implementation (already covered by findings 8 and 45).
+3. `queue->in_dep` is later supplied as a kbase `pre_dep`, or synchronously waited and cleared on fallback paths. The queue field itself has no retain/release operation.
+4. `panvk_kbase_sync_set_pending()` copies the same target IDs into each binary sync payload. It does not increment atom waiter ownership. Queue sync and each signal semaphore therefore remain independent sync objects containing aliases to the same numeric atom targets (finding 35).
+5. `kbase_cpu_sync_wait_one()` copies the payload under the sync mutex, invokes its wait callback outside the mutex, and the JM callback calls consuming `kbase_kmod_wait_atom()`. A successful or completed-error atom wait can consume the waiter reference represented by that ID.
+6. `kbase_cpu_sync_move()` transfers the payload fields from source to destination and clears the source; this is an ownership transfer at the sync-payload level. It does not create an additional atom reference.
+7. `kbase_cpu_sync_reset()` clears payload pointers and target IDs without atom retirement. `kbase_cpu_sync_signal()` similarly drops pending payload state. `kbase_cpu_sync_finish()` only frees the sync-file waiter object; it has no atom-target cleanup. These paths overlap with finding 36 and the sync-file cleanup findings.
+
+**Disposition:** the static trace confirms that imported GPU-wait targets are borrowed numeric IDs, then stored in `queue->in_dep` without a separate userspace atom retain. It also confirms that sync payload copies do not create independent atom waiter references. This strengthens the ownership/fan-out findings 8, 21, 35, 36 and 45; it is recorded here as additional evidence rather than counted as a duplicate new finding. The exact kernel-side lifetime of a dependency after successful `KBASE_IOCTL_JOB_SUBMIT` remains unresolved for the Redmi vendor kernel.
+
+### 12.11. CI correction — unrelated dev-branch retry
+
+During the preceding conversation, a retry was mistakenly triggered for workflow run #88 on `redmi14c-dev` while the active audit branch was `redmi14c-jm-safety-audit`. This was not an audit-branch build and must not be treated as evidence for the audit branch.
+
+- Run ID: `51093416325`, attempt 2; job ID: `158426870018`.
+- Dependency installation and NDK r30 resolution succeeded.
+- The build stopped during patch application: patch `0087 panvk/v7: make SSBO load vectorization opt-in on target` did not apply at `src/panfrost/vulkan/panvk_vX_shader.c:724`.
+- PanVK compilation, DXVK probe, package creation, and artifact upload were skipped. No WCP or APK artifact was produced by this run.
+- No changes were made to `redmi14c-dev` by this documentation update. The audit branch remains the only branch changed here.
+
+**Follow-up:** investigate patch 0087's context against the pinned Mesa + base series on the correct branch only if/when build validation becomes necessary. Do not rerun CI merely to retry the same uncorrected patch application failure.
