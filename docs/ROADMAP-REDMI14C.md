@@ -619,3 +619,19 @@ A complete pass over the remaining kbase_kmod_wait_atom() call sites found an ad
 - after each failure, verify a later valid submission cannot inherit an incorrectly cleared or stale dependency and that ownership is retired exactly once.
 
 **Disposition:** confirmed by static control-flow analysis of the pinned kbase JM patch. This is not a Redmi runtime reproduction. No driver code was changed; no build, CI, or device test was run.
+
+
+### 2026-12-23 — ordinary JM job-submit failures are not propagated to Vulkan
+
+46. **A failed KBASE_IOCTL_JOB_SUBMIT can be treated as a successful queue submission.** The ordinary V/T and fragment paths call `kbase_kmod_job_submit_dep()`. That helper returns atom ID zero when atom allocation fails or `KBASE_IOCTL_JOB_SUBMIT` returns an error; on ioctl failure it clears the allocated slot and returns zero. `panvk_queue_submit_batch()` only checks the returned V/T and fragment atom IDs with `assert(vtc_atom)` / `assert(frag_atom)`. It has no error return channel and does not propagate the failure as a `VkResult`. With assertions disabled, execution continues: queue bookkeeping may be updated with atom zero, the failed batch can produce no completion target, and `panvk_per_arch(gpu_queue_submit)` can still publish queue and semaphore sync payloads and return `VK_SUCCESS`. With assertions enabled, the application instead hits an assertion rather than receiving a recoverable Vulkan submission error. This is separate from the already-recorded warm-up path, which ignores the boolean result of `kbase_kmod_job_submit_retry()`.
+
+**Required correction:** make batch submission return a typed result that distinguishes V/T submit failure, fragment submit failure, and successful atom submission. Propagate allocation/ioctl errors through `panvk_per_arch(gpu_queue_submit)`; do not mark the batch/queue as submitted, clear dependencies, publish completion payloads, or return `VK_SUCCESS` after a failed job submit. If V/T was submitted but fragment submission fails, retain and correctly retire the V/T atom while reporting the failed overall submit; define how already-enqueued work is represented to queue completion and teardown.
+
+**Focused tests:**
+- inject atom-table allocation failure for V/T and fragment jobs and verify `vkQueueSubmit` does not return success or publish a completion signal;
+- inject `KBASE_IOCTL_JOB_SUBMIT` failure separately for V/T and fragment jobs;
+- test V/T success followed by fragment failure and verify the submitted V/T atom remains owned until safely retired;
+- run with assertions enabled and disabled and verify both configurations return consistent Vulkan errors rather than aborting or silently succeeding;
+- verify queue dependency state, `last_*_atom` fields, batch `issued` state, and sync payloads remain consistent after each failure.
+
+**Disposition:** confirmed by static control-flow analysis of the pinned JM patch's `kbase_kmod_job_submit_dep()` and `panvk_queue_submit_batch()` paths. This is not a Redmi runtime reproduction. No driver code was changed; no build, CI, or device test was run.
