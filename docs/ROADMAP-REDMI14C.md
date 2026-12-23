@@ -558,3 +558,19 @@ A follow-up check against Mesa's `vk_sync_type::move` contract found one more mi
 - repeat with destination payloads in terminal and pending states, ensuring no double close/release.
 
 **Disposition:** confirmed by static comparison of the pinned kbase implementation with Mesa's binary move contract. This is not a Redmi runtime reproduction. No driver code, build, CI, or device state was changed.
+
+### 2026-12-23 — failed imported waits publish queue dependency state before returning
+
+A control-flow review of the kbase branch in `panvk_per_arch(gpu_queue_submit)` found a queue-state mutation that occurs before the accumulated wait result is checked.
+
+42. **`queue->in_dep` is published even when an earlier imported-sync wait failed.** The function collects up to eight atom IDs from imported kbase sync payloads in `in_atoms[]`. It may also perform CPU fallback waits for foreign/wait-before-signal syncs. After the collection loop, it CPU-waits the extra collected atom IDs but ignores those wait results, then unconditionally assigns `queue->in_dep = n_in ? in_atoms[0] : 0`. Only after this assignment does it test `result != VK_SUCCESS` and return the error. Therefore, if a later CPU fallback wait fails after one or more atom IDs have already been collected, the queue submit returns failure while leaving `queue->in_dep` populated from the aborted submission. A later submit can consume that stale dependency as though it were a valid prerequisite. The same block also ignores failures while CPU-waiting collected atoms beyond the first, so it can publish a dependency despite a failed prerequisite wait.
+
+**Required correction:** keep imported atom candidates and wait outcomes local until every required prerequisite has succeeded. Check every CPU wait result, including overflow and all collected atoms that cannot be represented as the single GPU pre-dependency. On any failure, return without modifying `queue->in_dep` or any other persistent queue dependency field. Only commit the selected dependency to queue state after the full wait phase succeeds. If partial atom ownership has already been acquired, unwind it according to the final generation-safe reference contract rather than storing it in the queue as a fallback.
+
+**Focused tests:**
+- collect one or more kbase atom targets, then fail a later foreign-sync CPU wait; verify the submit returns the error and `queue->in_dep` is byte-for-byte unchanged;
+- fail the CPU wait for an extra collected atom; verify no first atom is published as the queue dependency;
+- retry a valid submit after each injected failure and prove it does not inherit an atom from the aborted submit;
+- verify all acquired references are either transferred on successful commit or retired on failure, with no double release.
+
+**Disposition:** confirmed by static control-flow analysis of the pinned kbase JM patch. This is not a Redmi runtime reproduction. No driver code, build, CI, or device state was changed.
