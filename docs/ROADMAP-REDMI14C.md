@@ -876,3 +876,29 @@ Updated audit direction:
 2. Finish the PanVK-side queue idle/destroy and event-consumption map, especially whether each persistent queue ID can be observed after the corresponding kbase_kmod_wait_atom() consumed its event.
 3. Build a state table that distinguishes (a) a live kernel dependency pointer, (b) a completed atom whose event is not yet consumed, (c) a consumed/reusable atom slot, and (d) a stale numeric alias copied into queue/sync state.
 4. Only then specify the smallest ownership-safe PanVK correction and focused host tests. No Android/WCP build, CI run, package, install, or device test was performed for this comparison.
+
+
+### 12.13. 2026-12-23 — PanVK host atom-slot lifetime and fan-out cross-check
+
+The pinned JM implementation in the base patch was re-read around atom allocation, event ingestion, wait/release, and queue sync publication. This is a source-level cross-check of findings already tracked in the audit; it is not a new runtime fix.
+
+Observed host-side state transitions:
+
+1. kbase_atom_alloc_try() allocates a unique numeric atom ID from 1..255 and a host slot. A normal submit starts with waiters=1; a no_waiter submit starts with waiters=0. kbase_kmod_job_submit_dep() writes dep0/dep1 into the kernel pre_dep fields as 8-bit atom IDs and does not retain either dependency in the host atom table.
+2. kbase_atom_process_event_locked() marks the matching host slot completed and stores its error state. If waiters is already zero, it clears atom_number immediately. Otherwise the slot remains present until a waiter is consumed or another path reclaims it.
+3. kbase_wait_atom() consumes at most one waiter when it finds a completed slot; when that decrement reaches zero it clears atom_number. If the slot is absent, it falls back to per-ID last_done/atom_failed metadata. That fallback is not a generation-bearing handle and is reset when the same numeric ID is allocated again.
+4. kbase_kmod_atom_release() decrements one waiter and clears a completed slot when the count reaches zero. It does not create or validate a distinct owner identity; callers must already know they own one waiter.
+5. kbase_reclaim_completed() clears atom_number for every completed slot without checking waiters. Therefore waiters is not a hard lifetime guarantee under atom-table pressure. A later wait can be forced onto the per-ID fallback or can observe a subsequently allocated occupant after ID reuse.
+6. The queue completion sync and each signal semaphore receive copies of the same target IDs through panvk_kbase_sync_set_pending(). Those copies do not increment waiters. The host implementation consequently has one waiter count associated with the submitted atom, not one independently retained waiter for every published sync payload.
+
+Implications for the ownership model:
+
+- The atom slot's single waiter is a consumable completion-observation token, not a general-purpose reference count for arbitrary copies of the numeric ID.
+- A copied target ID may outlive the one waiter or the host slot. Per-ID completion metadata can answer a wait only until that numeric ID is reused; it cannot distinguish generations.
+- Force-reclaiming completed slots despite waiters makes the lifetime boundary weaker under table pressure than the simple waiter count suggests.
+- This confirms and sharpens the existing fan-out/ID-reuse findings (including findings 8, 21, 35, 36, 45 and 47); it is recorded as supporting evidence, not counted as another duplicate finding.
+- Do not patch by merely incrementing waiters at each copy site: there is no generation token in the kernel ABI, and every copy, move, replacement, failure, and destroy path would need a proven matching release. The exact target-kernel semantics remain the gating evidence.
+
+Additional teardown question retained as unresolved: the JM queue-destroy hunk in the pinned patch has a bounded vk_sync_wait only under PAN_ARCH == 9, so that wait is not compiled for the Redmi G52 arch7 path. The generic vk_queue_finish() must not be assumed to provide GPU-idle semantics; its exact pinned Mesa implementation and Vulkan device-teardown preconditions need separate verification before this is classified as a defect. No queue teardown behavior was changed.
+
+Verification boundary: static inspection of the pinned patch only. No runtime source was edited, no build or CI was run, and no WCP/APK was produced or installed.
