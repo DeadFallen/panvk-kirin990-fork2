@@ -916,3 +916,15 @@ Disposition:
 - Keep this as a documented non-finding unless a separate valid-usage path demonstrates that PanVK itself frees or unmaps a resource while submitted work may still legally reference it after the required idle gate.
 
 No source change or test was needed for this disposition. The remaining priority is atom-ID generation/lifetime and sync fan-out, not adding an unconditional teardown stall.
+
+
+### 12.15. 2026-12-23 — Redmi 14C vendor-kernel source availability check
+
+The exact-source search was extended to Xiaomi's public kernel-source repository. Its Redmi 14C (codename lake) source-release request, issue #41071, is still OPEN (last updated 2026-09-14; no closed date): https://github.com/MiCode/Xiaomi_Kernel_OpenSource/issues/41071. The request explicitly states that Redmi 14C kernel source is missing from the public Xiaomi Kernel OpenSource repository.
+
+Disposition:
+
+- No public Redmi 14C vendor kernel source was found for the device's reported 6.6.118-android15-8 build. Therefore exact r49 JM dependency semantics cannot currently be proven from a matching source tree.
+- Public GKI 6.6.89 material for the lake platform is not a substitute for the device's 6.6.118 vendor build and must not be used to claim exact target-kernel equivalence.
+- Keep the public Bifrost r44p0 comparison explicitly labeled as comparative evidence only. The source-version gap is a real external blocker, not an invitation to guess the kernel's behavior.
+- Continue with PanVK-side source analysis and host tests that do not assume undocumented kernel semantics. Do not introduce a runtime ownership fix based solely on r44p0 behavior.
