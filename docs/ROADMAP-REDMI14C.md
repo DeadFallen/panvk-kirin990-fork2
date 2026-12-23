@@ -601,3 +601,21 @@ A focused review of the pinned kbase CPU sync wait implementation found two addi
 - instrument loop iterations or CPU time to verify idle WAIT_ANY does not continuously consume a core.
 
 **Disposition:** both findings are static analysis of the pinned base patch patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch (blob SHA 9f9523e1683adefe14c67555be7095cc83a4d6fd). No driver code was changed; no build, CI, or device test was run.
+
+
+### 2026-12-23 — queue pre-dependency is discarded when fallback CPU waits fail
+
+A complete pass over the remaining kbase_kmod_wait_atom() call sites found an additional dependency-loss path in the first-submit warm-up and target-capacity fallbacks.
+
+45. **Warm-up paths clear queue->in_dep and submit work even when the CPU wait reports failure.** In the first vertex/tiler/compute submission path, a nonzero queue->in_dep is passed to kbase_kmod_wait_atom(..., -1), but the boolean result is ignored; queue->in_dep is then cleared and the warm-up job is submitted anyway. The first fragment warm-up path repeats the same sequence. Because kbase_kmod_wait_atom() returns false for more than one condition, including a completed atom error and event-reader/transport failure, the caller cannot treat false as successful dependency completion. The failed prerequisite is discarded and dependent GPU work may be submitted without the required ordering. The end-of-submit fallback that CPU-waits queue->in_dep when the completion target array is full also ignores the result, clears the dependency, and continues publishing completion sync payloads. In that case a signal may be exposed even though the dependency wait did not succeed.
+
+**Required correction:** every fallback CPU wait that substitutes for a kernel dependency must check and propagate its result. On failure, do not clear the dependency as though it completed, do not submit dependent work, and do not publish queue/semaphore completion payloads. Because the current boolean wait API conflates terminal GPU errors with event-reader failures and other invalid states, first use the typed observation/ownership contract described in the earlier JM findings; do not retry or silently drop the dependency based on false.
+
+**Focused tests:**
+- inject a completed-error result for queue->in_dep during first V/T warm-up and verify no warm-up job is submitted;
+- inject event-reader/transport failure during first V/T warm-up and verify the dependency is not cleared or silently bypassed;
+- repeat both cases for first fragment warm-up;
+- fill the completion target array, fail the fallback wait for queue->in_dep, and verify no queue or semaphore completion payload is published;
+- after each failure, verify a later valid submission cannot inherit an incorrectly cleared or stale dependency and that ownership is retired exactly once.
+
+**Disposition:** confirmed by static control-flow analysis of the pinned kbase JM patch. This is not a Redmi runtime reproduction. No driver code was changed; no build, CI, or device test was run.
