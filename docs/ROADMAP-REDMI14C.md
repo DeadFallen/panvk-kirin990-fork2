@@ -542,3 +542,19 @@ The same source-level audit of `kbase_cpu_sync` found a separate resource-lifeti
 **Focused tests:** import a sync_file then (a) wait successfully, (b) host-signal, (c) reset, (d) replace with another sync_file, and (e) destroy without waiting. Verify each duplicated fd is closed exactly once and the waiter allocation is freed exactly once. Include failed wait and timeout paths to verify the payload remains available when it must remain pending.
 
 **Disposition:** static source finding only; no runtime fd-leak test or device validation has been run.
+
+### 2026-12-23 — binary vk_sync move drops the destination payload without retirement
+
+A follow-up check against Mesa's `vk_sync_type::move` contract found one more missing cleanup edge in the kbase CPU-sync implementation.
+
+41. **`kbase_cpu_sync_move()` overwrites an existing destination payload without retiring it.** The function locks both sync objects, then copies `state`, `result`, `pending_data`, `pending_wait`, `targets[]`, and `target_addrs[]` from `src` into `dst`. It subsequently resets `src`. It does not inspect or destroy the previous payload in `dst` before overwriting those fields. Mesa's binary `vk_sync_type::move` contract explicitly says that if `dst` already contained an event, that event is discarded. Therefore this is not an optional optimization or a caller-only precondition: the move implementation must retire the old destination payload before replacing it. If the old destination held an imported `kbase_sync_file_waiter`, its allocation and duplicated FD become unreachable; if it held atom targets, the destination's ownership record is lost without the corresponding atom releases. This is distinct from the already-recorded source-side transfer, reset, signal, and wait-success cleanup gaps.
+
+**Required correction:** under the established two-sync lock ordering, detach the old destination payload into a local owned object, install the source payload as a move, clear the source, then retire the detached destination payload exactly once using the same tagged-payload destructor used by reset, signal, replacement, and finish. Do not call a destructor after overwriting the destination fields, and do not release the source payload during the move.
+
+**Focused tests:**
+- move a pending imported sync_file into a destination that already owns another pending imported sync_file; verify the destination's old duplicated FD is closed once and the source FD remains live in the destination;
+- move a pending atom-target payload into a destination that already owns atom references; verify only the displaced destination references are released and source references transfer unchanged;
+- move from signaled/reset/failed sources into pending destinations, plus `dst == src`, and verify state, payload, and cleanup counts;
+- repeat with destination payloads in terminal and pending states, ensuring no double close/release.
+
+**Disposition:** confirmed by static comparison of the pinned kbase implementation with Mesa's binary move contract. This is not a Redmi runtime reproduction. No driver code, build, CI, or device state was changed.
