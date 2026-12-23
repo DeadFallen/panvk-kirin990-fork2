@@ -574,3 +574,30 @@ A control-flow review of the kbase branch in `panvk_per_arch(gpu_queue_submit)` 
 - verify all acquired references are either transferred on successful commit or retired on failure, with no double release.
 
 **Disposition:** confirmed by static control-flow analysis of the pinned kbase JM patch. This is not a Redmi runtime reproduction. No driver code, build, CI, or device state was changed.
+
+
+### 2026-12-23 — CPU sync timeout precision and WAIT_ANY polling
+
+A focused review of the pinned kbase CPU sync wait implementation found two additional wait-path issues. Both are source-level findings; neither has been measured on the Redmi 14C.
+
+43. **Imported sync_file waits can report timeout before the absolute deadline and can overrun it after interruptions.** The sync_file wait callback converts the remaining nanoseconds to the integer millisecond timeout accepted by poll() using floor division: (abs_timeout_ns - now) / 1000000ull. If poll() returns zero, the callback immediately returns VK_TIMEOUT without checking whether the absolute deadline has actually elapsed. For any positive remainder below the next whole millisecond, this can return early. Conversely, when poll() is interrupted with EINTR or returns EAGAIN, the loop retries with the original timeout_ms instead of recomputing the remaining time; repeated interruptions can extend the wait beyond the requested absolute deadline. This violates the absolute-timeout behavior expected by the sync wait interface in both directions.
+
+**Required correction:** compute a fresh remaining duration on every poll iteration; round a positive duration up when converting to milliseconds, and after poll() returns zero compare the monotonic clock with the absolute deadline before returning VK_TIMEOUT. Preserve the infinite-timeout case explicitly and avoid integer overflow when converting very large remaining intervals.
+
+**Focused tests:**
+- request a deadline with a positive sub-millisecond remainder and verify the wait does not return timeout before that deadline;
+- inject repeated EINTR/EAGAIN and verify total wait duration does not exceed the absolute deadline beyond documented scheduling tolerance;
+- test already-expired, zero, short, and infinite deadlines;
+- signal the sync_file near the deadline and verify success is not converted into an early timeout.
+
+44. **VK_SYNC_WAIT_ANY uses an unbounded active polling loop.** The wait-many implementation handles WAIT_ANY by calling the single-sync wait with a zero timeout for every sync, then calling sched_yield() and repeating until one succeeds or the deadline expires. A zero timeout makes pending sync_file callbacks use nonblocking poll(..., 0); reset/waiting syncs also return immediately. Therefore, while no sync is signaled, the loop repeatedly scans all objects and yields without sleeping on a condition or other blocking primitive. Long or infinite WAIT_ANY waits can consume substantial CPU and scheduler bandwidth, with the work scaling with the number of sync objects. This is a deterministic property of the current control flow, although its device-level impact has not been measured.
+
+**Required correction:** replace the tight scan/yield loop with a wait-any mechanism that sleeps until a relevant sync changes state or the deadline expires. The solution must avoid missed wakeups when a sync transitions between the scan and sleep phases, preserve timeout accuracy, and correctly handle multiple waiters and terminal failures. Do not merely add an arbitrary fixed sleep without measuring its wake latency and power/performance trade-off.
+
+**Focused tests:**
+- wait-any over several pending syncs, signal each possible index in turn, and verify prompt wakeup without a busy loop;
+- race signal/reset/failure transitions against the transition from scan to sleep and verify no lost wakeup;
+- test finite and infinite waits, timeout expiry, duplicate sync entries, and zero wait count according to the vk_sync caller contract;
+- instrument loop iterations or CPU time to verify idle WAIT_ANY does not continuously consume a core.
+
+**Disposition:** both findings are static analysis of the pinned base patch patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch (blob SHA 9f9523e1683adefe14c67555be7095cc83a4d6fd). No driver code was changed; no build, CI, or device test was run.
