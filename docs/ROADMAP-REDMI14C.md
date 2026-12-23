@@ -650,3 +650,136 @@ A complete pass over the remaining kbase_kmod_wait_atom() call sites found an ad
 - verify queue destruction and repeated empty submits release the queue-owned reference exactly once.
 
 **Disposition:** confirmed by static control-flow analysis: the pinned JM patch assigns `queue->last_submitted_atom`, reads it in the empty-target fallback, and contains no clear/release site for the field. The consuming behavior is implemented by `kbase_wait_atom()` and the JM CPU sync callback. This is not a Redmi runtime reproduction. No driver code was changed; no build, CI, or device test was run.
+
+
+## 12. Сводный журнал работ, решений и незавершённых задач
+
+Этот раздел фиксирует фактический объём работы, изменения аудиторской ветки, проверенные гипотезы, ограничения проведённых проверок и дальнейшие действия. Он дополняет детальные findings выше и не заменяет их.
+
+### 12.1. Контекст и неизменяемые ограничения проекта
+
+- Цель — отдельный пользовательский PanVK для Redmi 14C / Mali-G52 MC2 в Winlator через WCP/AdrenoTools. Это не порт системного Android-драйвера.
+- Не менять системный Mali driver, /vendor, ядро, прошивку или Android userspace вне пакета Winlator.
+- Не требовать root или разблокировки загрузчика.
+- Работать в этом репозитории и на отдельной ветке аудита. Не менять Winlator, Proton или другие репозитории автоматически.
+- Не переносить результаты с Mali-G76/G72 на Mali-G52 без отдельной проверки.
+- Стабильность и производительность равноправны. Корректность, отсутствие зависаний и предсказуемая память важнее непроверенного ускорения.
+- Не выпускать и не устанавливать промежуточные APK/WCP. Не запускать полную сборку или CI «на всякий случай».
+- Статический анализ, успешное применение patch, компиляция, CI и тест на Redmi — разные уровни доказательств. Один не подменяет другой.
+
+### 12.2. Что было сделано в репозитории
+
+**Аудиторская ветка:** redmi14c-jm-safety-audit.
+
+Ветка используется для изолированной проверки JM/kbase и документации. Основная рабочая ветка redmi14c-dev не является целью этих коммитов.
+
+**Patch 0089 — G52 shader safety gate**
+- G76-настроенные CSEL fusion, vertex storage-load hoisting и branchless robust SSBO lowering переведены в opt-in для целевого G52 профиля.
+- Включение допускается только при буквальном значении переменной окружения =1; unset и другие значения не включают эксперимент.
+- Сохранены явные force-off переключатели.
+- Исправлен контекст SSBO hunk относительно предшествующего patch 0034.
+- Восстановлен opt-in путь vertex load hoisting.
+- Lazy environment caches переведены на атомарную инициализацию, чтобы исключить гонку при первом чтении из нескольких потоков.
+- После правок проверены фактические hunk counts и diff sections. В процессе аудита исправлена ошибка, при которой continuation lines ошибочно превращались в additions.
+- Последний известный коммит, затрагивавший patch 0089: cd93bb136e2b7426f662eae0bd3fbb8eeaefa94a.
+
+**Patch 0088 — JM/kbase WIP opt-in**
+- Непроверенные изменения из patch 0079 (nonblocking event reader, deferred submit batching, newest-only semaphore behavior и event batching) оставлены выключенными по умолчанию.
+- Для каждого экспериментального режима оставлено отдельное явное включение через =1.
+- Исправлены атомарные чтение/инициализация runtime flags и кэшей, включая PANVK_JM_SUBMIT_BATCH, PANVK_KBASE_EVENT_BATCH, newest-only state, event batch state и push-constant reuse state.
+- Исправлены diff headers и offsets; повторно проверены все пять hunk counts и четыре diff sections.
+- Patch не объявлен проверенным на Redmi и не включён в рабочую ветку.
+- В истории аудита присутствуют промежуточные коммиты caa2a8b, b2dc67b, bd2b8c1, bfe2c0c и 073f572. При оценке текущего состояния нужно смотреть итоговый файл patch на HEAD ветки, а не считать каждый промежуточный коммит самостоятельным релизом.
+
+**Статический JM/kbase audit**
+- Прослеживались submit, atom allocation/reclaim, wait/retry, warm-up, queue dependencies, VkEvent, CPU sync, sync_file import/export, move/reset/signal/finish, wait-one/wait-many и публикация completion payloads.
+- В документацию внесены findings 1–47 с описанием наблюдаемого control flow, последствий, требуемой модели исправления и focused tests.
+- Findings 1–47 являются результатами анализа исходного кода и pinned patch series. Это не 47 воспроизведений на устройстве.
+- Особое внимание уделено ownership 8-bit atom IDs: consuming wait API, fan-out одного atom ID в несколько sync objects, потеря payload при reset/replacement/move, stale IDs в VkEvent и queue fields, а также отсутствию единого typed result для ожидания и submit.
+- Выявлены отдельные пути, где ошибки submit/wait могут быть проигнорированы и затем наружу публикуется успешный queue submission или completion signal.
+- Проверены временные ограничения sync_file wait и поведение WAIT_ANY, включая активный polling loop.
+
+### 12.3. Главные группы подтверждённых статических проблем
+
+Подробные доказательства и тестовые сценарии находятся в индивидуальных записях findings 1–47 выше.
+
+| Область | Установленная проблема |
+|---|---|
+| Atom lifecycle | Reclaim не учитывает все живые waiter references; возможен преждевременный reuse ID. |
+| Wait API | Boolean result смешивает GPU completion error, timeout, invalid/stale atom и event-reader/transport failure. |
+| Retry | Retry может повторно отправить работу после ошибки event transport, когда исходный submit мог уже находиться в полёте. |
+| Warm-up | Ошибки submit/wait игнорируются, а очередь может помечаться warmed-up или продолжать работу. |
+| Deferred batching | Flush возвращает void; ошибка flush теряется на разных call sites, а atom IDs могут публиковаться без успешно отправленного job. |
+| Queue dependencies | Ошибки ожидания импортированных и fallback dependencies игнорируются; возможна публикация состояния после неуспешного ожидания. |
+| Job submit | Ошибки allocation/ioctl могут превратиться в atom ID 0, assertion либо внешне успешный Vulkan submit. |
+| Atom ownership | Одна consuming waiter reference раздаётся нескольким независимым sync objects без retain. |
+| VkEvent | Set/reset/destroy и error path не согласованы с ownership signal atom; stale ID может пережить потребление ссылки. |
+| CPU sync payload | Reset/replacement/move могут терять прежний payload без единого destructor/retire path. |
+| sync_file | Успешное ожидание и некоторые очистки теряют объект waiter и дублированный FD. |
+| sync_file timeout | Миллисекундное округление вниз может дать ранний timeout; EINTR/EAGAIN могут продлить ожидание за абсолютный deadline. |
+| WAIT_ANY | Цикл scan + sched_yield без блокирующего ожидания может постоянно потреблять CPU. |
+| Queue last atom | last_submitted_atom хранит числовой ID после того, как единственная consuming reference могла быть погашена. |
+
+### 12.4. Что исследовалось, но не стало подтверждённым finding
+
+Эти направления нельзя считать доказанными дефектами и нельзя исправлять на основании одного предположения:
+
+- Возможное конкурентное окно при замене imported sync_file waiter в kbase_cpu_sync_import_sync_file(). Необходимо сначала доказать, что соответствующий concurrent host access разрешён Vulkan external synchronization contract и реально достижим в caller paths.
+- Возможный use-after-free между kbase_cpu_sync_finish() и конкурентным wait. Lifetime contract может запрещать такой вызов.
+- Возможная гонка signal/reset и WAITING state. Нужна проверка всех API contracts и call sites.
+- Возможная ошибка WAIT_ANY при ошибке первого sync, когда другой sync уже signaled. Требуется подтвердить семантику Mesa vk_sync caller contract.
+- Возможная обработка POLLNVAL как успеха. Требуется доказать, что invalid FD достижим при корректном владении и допустимом API usage.
+- Поля last_frag_atom, last_any_atom, half_frag_atom и другие queue dependency IDs сохраняют числовые atom IDs. Их полный write/read/clear inventory начат, но влияние на G52 arch7 не доказано. Нельзя объявлять их ошибочными только потому, что очевидный userspace release отсутствует: нужно подтвердить kernel dependency semantics и reuse behavior на целевом vendor kbase.
+- Изучен связанный публичный Bifrost kernel source, в котором kernel разрешает dependency ID через atom table и связывает зависимость с активным atom. Это только сравнительный материал, не исходник точной vendor-версии Redmi 14C. Он не подтверждает поведение целевого ядра.
+- Зелёные артефакты и высокое потребление памяти из прежнего игрового теста не локализованы окончательно. Они не доказывают сами по себе дефект PanVK, DXVK, Wine или Winlator.
+
+### 12.5. Что планировалось сделать, но пока не выполнено
+
+1. Закончить inventory всех persistent queue atom fields: каждое поле, все места записи/чтения/очистки, срок жизни соответствующей atom reference и все пути ID reuse.
+2. Найти точный или максимально близкий исходник vendor kbase r49 для ядра Redmi 14C и проверить семантику pre_dep, atom reuse, completion event и ошибки. Если точный исходник недоступен, явно сохранить этот пробел в доказательствах.
+3. Завершить полную карту producer/consumer для CPU sync payloads, VkEvent и sync_file: create/import, copy/fan-out, move, wait, signal, reset, replace, export, finish/destroy.
+4. Проверить Vulkan external synchronization rules для каждого подозреваемого concurrent path и проследить реальные callers. Не вводить гипотетические race findings без доказательства легального конкурентного доступа.
+5. Сформировать единую безопасную модель исправления до редактирования runtime-кода:
+   - typed atom handle/result вместо неоднозначного bool и голого ID;
+   - отдельные retain/release операции;
+   - ownership reference на каждого независимого потребителя при fan-out;
+   - move как transfer ownership с корректным retire старого destination payload;
+   - tagged payload destructor для atom targets и sync_file waiter;
+   - единый cleanup для reset, replacement, signal, finish и destroy;
+   - запрет публикации completion payloads и queue state после failed submit/wait;
+   - retry только для явно классифицированного безопасного результата;
+   - ID не переиспользуется, пока на него ссылается любой живой owner или kernel dependency.
+6. Разбить исправления на небольшие логически независимые patch series с тестами на host, затем на устройстве. Не начинать массовый rewrite до завершения ownership map.
+7. Подготовить focused tests для каждого finding: fault injection allocation/ioctl/event read, atom ID reuse, fan-out waits, sync_file FD close counts, move/reset/replacement, timeout/EINTR, WAIT_ANY wakeup, failed imported dependency и partial V/T success + fragment failure.
+8. После статических исправлений выполнить patch-application checks и точечные host tests. Полную Android/WCP сборку делать только когда появится конкретный интеграционный кандидат и будет понятно, какой вопрос она проверяет.
+9. После готовности кандидата провести PanProbe/CTS и контролируемые тесты на самом Redmi 14C. Только затем возвращаться к DXVK compatibility ladder и игровым A/B.
+10. Отдельно разобрать Android UI slowdown и memory pressure с измерениями, не вводить произвольные heap caps или таймауты.
+
+### 12.6. CI, сборки и действия, которые намеренно не выполнялись
+
+- Workflow run #87, ID 51089276314, подтверждён как cancelled. Job сборки ARM64 PanVK/WCP оставался в работе; получить его логи не удалось (запрос логов вернул 404).
+- Workflow run #88, ID 51093416325, также подтверждён как cancelled. Он был запущен изменением в основной ветке до того, как это было замечено; после просьбы остановить дальнейшую сборку она не использовалась как доказательство.
+- Инструмент отмены workflow в доступном GitHub наборе действий отсутствовал. Поэтому нельзя утверждать, что отмена была выполнена через этот интерфейс; статус cancelled проверен чтением GitHub run state.
+- В build preparation обнаружен тихий участок: prepare-tree.sh выполнял quiet clone/fetch полного репозитория зависимости, а scripts/build-android-deps.sh перенаправлял вывод Meson/Ninja libdrm в лог-файл и показывал его при ошибке. Это правдоподобно объясняет отсутствие видимых логов, но не доказывает, что именно на этом шаге завис run #87.
+- После отмены #87/#88 новые CI runs не запускались.
+- В рамках текущего JM safety audit не выполнялись полная сборка PanVK, упаковка WCP, установка на телефон, runtime тесты, CTS или игровые прогоны.
+- Не менялись системный драйвер, Android, /vendor, ядро, прошивка и другие репозитории.
+- Статические изменения patch 0088/0089 не следует считать runtime-проверенными или готовыми к включению по умолчанию.
+
+### 12.7. Состояние веток и контроль целостности до добавления этого журнала
+
+- Audit branch HEAD: 3154c8d0e233d7266ccdd7e0f3b14ea5664d4ac0.
+- Рабочая ветка redmi14c-dev HEAD: 3a382f58f32819f350280a6f9c05fab7e0c688c1.
+- SHA файла до добавления этого раздела: 5411a8a5ef2826313ebabbe170b34f376ec1bf95.
+- Все предыдущие записи findings и patch audit находятся в этом же документе.
+- При дальнейшем обновлении сначала читать актуальный файл и SHA; после commit перепроверять audit branch HEAD, blob SHA файла и неизменность redmi14c-dev.
+
+### 12.8. Ближайшая последовательность продолжения
+
+1. Продолжить queue atom field inventory и доказать либо снять подозрения по last_frag_atom, last_any_atom, half_frag_atom и related fields.
+2. Закончить ownership matrix для всех atom и CPU sync payload paths.
+3. Сверить external synchronization contract и target kernel semantics.
+4. Описать целевую ownership/state machine и минимальный набор regression tests.
+5. Только после этого начинать исправление runtime-кода в отдельной серии коммитов на audit/dev branch, не меняя main и не запуская CI без конкретной необходимости.
+
+**Итоговый статус на дату записи:** аудит JM/kbase выявил существенные риски управления atom/sync ownership и обработки ошибок; patch 0088/0089 получили защитные изменения и статическую проверку структуры. Архитектура безопасного исправления ещё не реализована, findings не закрыты, целевой Redmi runtime/CTS не проверен. Проект не готов к заявлению о стабильном PanVK release.
