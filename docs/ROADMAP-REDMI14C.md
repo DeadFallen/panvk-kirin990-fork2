@@ -184,7 +184,7 @@
 | Branchless SSBO lowering (0089) | выключен | отдельные correctness и performance тесты |
 | CSEL fusion / vertex-load hoisting (0089) | выключены | независимые G52 A/B, CTS и shader tests |
 | JM submit batching / nonblocking Kbase (0079/0088) | выключены | отдельная синхронизационная проверка и CTS |
-| Overlap tiler/fragment | консервативный режим | доказательство отсутствия dependency/flicker и heap regressions |
+| Overlap tiler/fragment | source helper defaults ON unless `PANVK_OVERLAP=0`; force `PANVK_OVERLAP=0` for conservative G52 baseline | prove dependency/flicker and heap safety before enabling |
 
 ## 5. Правила экспериментов
 
@@ -693,7 +693,7 @@ A complete pass over the remaining kbase_kmod_wait_atom() call sites found an ad
 
 **Статический JM/kbase audit**
 - Прослеживались submit, atom allocation/reclaim, wait/retry, warm-up, queue dependencies, VkEvent, CPU sync, sync_file import/export, move/reset/signal/finish, wait-one/wait-many и публикация completion payloads.
-- В документацию внесены findings 1–47 с описанием наблюдаемого control flow, последствий, требуемой модели исправления и focused tests.
+- В документацию внесены findings 1–48 с описанием наблюдаемого control flow, последствий, требуемой модели исправления и focused tests.
 - Findings 1–47 являются результатами анализа исходного кода и pinned patch series. Это не 47 воспроизведений на устройстве.
 - Особое внимание уделено ownership 8-bit atom IDs: consuming wait API, fan-out одного atom ID в несколько sync objects, потеря payload при reset/replacement/move, stale IDs в VkEvent и queue fields, а также отсутствию единого typed result для ожидания и submit.
 - Выявлены отдельные пути, где ошибки submit/wait могут быть проигнорированы и затем наружу публикуется успешный queue submission или completion signal.
@@ -794,7 +794,7 @@ The next audit step was performed against the exact pinned base patch in `patche
 | `last_submitted_atom` | Updated from each nonzero batch return atom | Used for event-op fallback and when an empty submit has no new targets | No clear/release site found. Finding 47 already documents the consumed-ID reuse path. |
 | `last_any_atom` | Updated after V/T/C and fragment submissions | Used as the next V/T/C or fragment pre-dependency | No clear/release site found. It aliases the latest `last_vtc_atom` or `last_frag_atom`; it is not an independent reference. |
 | `last_frag_atom` | Updated on fragment submission | Used as a fallback dependency and as the prior-fragment dependency when overlap is enabled | No clear/release site found. It aliases the same fragment ID also stored in `last_any_atom` and `half_frag_atom[heap_half]`. |
-| `half_frag_atom[2]` | Updated for the selected tiler-heap half after fragment submission | Read by the overlap V/T path for that heap half | No clear/release site found. Values persist across submits and heap-half reuse. G52 overlap remains disabled by the conservative patch; this does not remove the stale-value question for opt-in experiments. |
+| `half_frag_atom[2]` | Updated for the selected tiler-heap half after fragment submission | Read by the overlap V/T path for that heap half | No clear/release site found. Values persist across submits and heap-half reuse. Correction from section 12.16: the pinned `panvk_overlap_enabled()` helper defaults to ON unless `PANVK_OVERLAP=0`; therefore overlap is not source-default-disabled on G52. Do not treat it as opt-in without verifying the runtime environment. |
 | `last_vtc_atom` | Updated after V/T/C submission | Read by the overlap V/T path as its second dependency | No clear/release site found. When a V/T atom is submitted with a following fragment job, the submit helper passes `no_waiter=true`; its userspace slot may therefore be reclaimed as soon as completion is observed. |
 | `in_dep` | Set from the first imported GPU-wait target | Passed as a job dependency, or synchronously waited when the path cannot preserve it; then cleared | This is borrowed from an imported sync payload rather than created by the queue. The exact point at which the source payload's ownership is consumed/retained still needs to be traced through the sync import and queue caller contract. |
 
@@ -928,3 +928,25 @@ Disposition:
 - Public GKI 6.6.89 material for the lake platform is not a substitute for the device's 6.6.118 vendor build and must not be used to claim exact target-kernel equivalence.
 - Keep the public Bifrost r44p0 comparison explicitly labeled as comparative evidence only. The source-version gap is a real external blocker, not an invitation to guess the kernel's behavior.
 - Continue with PanVK-side source analysis and host tests that do not assume undocumented kernel semantics. Do not introduce a runtime ownership fix based solely on r44p0 behavior.
+
+
+### 12.16. 2026-12-24 — G52 JM overlap default contradicts conservative roadmap
+
+A targeted re-read of the pinned JM source patch found a configuration mismatch that changes how the existing no-waiter dependency finding must be prioritized.
+
+1. `panvk_overlap_enabled()` initializes `on` as `!(e && e[0] == '0')`. With `PANVK_OVERLAP` unset, empty, or set to any value other than a string beginning with `0`, the helper returns true. Its source comment explicitly says `PANVK_OVERLAP=0: off`.
+2. The helper is called directly by both `v67_ov` in the V/T path and `frag_ov` in the fragment path. These conditions are not wrapped in a `PAN_ARCH == 9` guard. The JM source is compiled for arch7 as well as arch9 in the pinned Meson configuration, so the G52 arch7 path is affected.
+3. In the warmed-up V/T path with a following fragment, `kbase_kmod_job_submit_dep(..., no_waiter=true)` is used. The returned V/T atom is still written to `last_vtc_atom`; when overlap is enabled, later work can use that ID as a dependency. The host event handler clears a completed zero-waiter slot immediately. This activates the stale dependency scenario already described by finding 23 under the helper's default configuration.
+4. `dep_type()` only uses the current-submit bitset under `#if PAN_ARCH == 9`; on Redmi arch7, cached dependencies are submitted as ORDER. Thus the likely stale-ID consequence on arch7 is an unintended wait/serialization against a reused active atom, not DATA-style error propagation. It is still unsafe and can affect latency/progress; this does not establish a device reproduction.
+5. The roadmap previously described G52 overlap as disabled/conservative. That statement was not supported by the pinned source default and is corrected here: a conservative G52 runtime must explicitly set `PANVK_OVERLAP=0`, unless a separate verified launcher/build configuration overrides the environment. No such override was established in this audit pass.
+
+Finding 48. **The pinned G52 JM overlap helper enables overlap by default despite the roadmap's conservative-default claim.** The configuration mismatch means the no-waiter `last_vtc_atom` dependency path is not safely described as opt-in. This is a source-default finding, not proof that the user's current runtime environment leaves the variable unset. Runtime environment capture is required before attributing any observed artifact or performance behavior to this path.
+
+Required correction before any performance experiment:
+
+- Keep `PANVK_OVERLAP=0` explicitly in the G52 baseline/test launcher until the ownership model and generation-safe dependency contract are implemented.
+- Do not change the helper default to false in isolation until the active packaging/launcher environment and all intended arch9 behavior are checked; a runtime override is sufficient for a controlled conservative baseline.
+- Add a host test for unset/empty/`0`/`1` values and verify both V/T and fragment overlap gates on PAN_ARCH 7 and 9.
+- Update runtime test metadata to record the effective environment. Never infer the actual device setting from source defaults alone.
+
+Verification boundary: static source and roadmap comparison only. No driver source was changed, no build or CI was run, no WCP/APK was produced, and no device environment was inspected.
