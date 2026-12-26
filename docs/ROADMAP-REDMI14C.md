@@ -950,3 +950,25 @@ Required correction before any performance experiment:
 - Update runtime test metadata to record the effective environment. Never infer the actual device setting from source defaults alone.
 
 Verification boundary: static source and roadmap comparison only. No driver source was changed, no build or CI was run, no WCP/APK was produced, and no device environment was inspected.
+
+
+
+### 12.17. 2026-12-26 — Effective Redmi build chain resolves G52 overlap default
+
+The packaging/build path was traced from the Redmi entry point instead of treating the pinned base patch as the final source:
+
+1. `scripts/build-redmi14c.sh` calls `scripts/prepare-tree.sh`, then `scripts/build-android.sh`, then `scripts/package-winlator-wcp.sh`.
+2. `scripts/prepare-tree.sh` checks out pinned Mesa `a379b735`, applies `patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch`, then runs `git am -q "$ROOT"/patches/00*.patch`. This glob includes `patches/0004-panvk-jm-make-PANVK_OVERLAP-opt-in-on-Bifrost-tiler-.patch`; it is not an orphan patch.
+3. Patch 0004 changes both JM `panvk_overlap_enabled()` implementations to `PAN_ARCH < 9 ? (e && e[0] == '1') : !(e && e[0] == '0')`. It also changes the G52 v7 knob helper and split-heap gate to opt-in. Thus on PAN_ARCH 7, unset, empty, `0`, and other non-`1` values disable overlap; only a value beginning with `1` enables it. Arch9 retains the previous opt-out behavior.
+4. The Redmi workflow invokes this same `scripts/build-redmi14c.sh` entry point. The WCP wrapper packages the ZIP but does not itself alter driver environment defaults.
+5. Patch 0005 adds a constructor-based environment-file loader for `/sdcard/Download/panvk_env.txt`. It accepts `PANVK_*`, `PAN_*`, and `MESA_*` entries and calls `setenv(..., overwrite=0)`, preserving an already-present process environment variable. The checked-in example file documents this path and also mentions the app-private Winlator path; the exact support for that second path must be confirmed against the complete later patch stack before relying on it.
+
+Correction to finding 48 and section 12.16:
+
+- The earlier conclusion that the *effective Redmi build* enables G52 overlap by default was incorrect because it stopped at the pinned base source and did not follow the repository's subsequent patch-application step.
+- Finding 48 remains valid only as a **base-source default/configuration mismatch**. It is not a defect in the final source produced by the current Redmi build script: patch 0004 explicitly makes Bifrost overlap opt-in.
+- Therefore the conservative G52 default is already implemented in the checked-in build chain. An explicit `PANVK_OVERLAP=0` is redundant for a clean build from this branch, though it can still be used to make test metadata explicit. Do not describe this as a required fix.
+- The previous instruction to treat the runtime default as enabled is superseded. Do not attribute any device artifact or observed performance to default-on overlap without evidence that the tested binary predates patch 0004 or that its environment explicitly sets `PANVK_OVERLAP=1`.
+- The build workflow is configured to trigger on `redmi14c-dev` pushes, not this audit branch. This is a workflow trigger detail only; no workflow was run and no claim is made that the current audit branch has a built artifact.
+
+Verification boundary: static inspection of the exact scripts, workflow, patch 0004, patch 0005, environment example, and Winlator notes in `redmi14c-jm-safety-audit`. No source code or runtime behavior was changed, no build or CI was run, no WCP/APK was produced, and no device test was performed.
